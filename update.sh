@@ -6,6 +6,8 @@ dir=$(cd $(dirname $0); pwd)
   for m in `ls .git/modules`;
   do echo "###" $m ;
      git submodule update --remote $m
-     git commit $m -m "update $m" && git push;
+     git -C $m submodule update --init --recursive
+     git diff --quiet --ignore-submodules=dirty -- $m ||
+       { git commit $m -m "update $m" && git push; }
   done
 )
