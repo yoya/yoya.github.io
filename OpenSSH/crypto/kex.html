@@ -31,12 +31,47 @@
 <tr><td><code>diffie-hellman-group1-sha1</code></td><td>1024 bit + SHA-1</td><td>×</td><td class="bad">危険（Logjam 級。既定では無効）</td></tr>
 </table>
 
+<figure>
+<svg viewBox="0 0 640 142" role="img" aria-label="既定で最優先の鍵交換の移り変わり">
+  <rect class="abox" x="82" y="14" width="348" height="26" rx="3"/><text x="92" y="32">curve25519（6.5〜）</text>
+  <rect class="abox" x="430" y="48" width="126" height="26" rx="3"/><text x="422" y="66" text-anchor="end">sntrup761x25519（9.0〜）</text>
+  <rect class="abox" x="556" y="82" width="74" height="26" rx="3"/><text x="548" y="100" text-anchor="end">mlkem768x25519（10.0〜）</text>
+  <line class="ln" x1="40" y1="118" x2="630" y2="118"/>
+  <line class="ln" x1="82" y1="114" x2="82" y2="122"/><text x="82" y="136" text-anchor="middle" class="sm">2014</text>
+  <line class="ln" x1="250" y1="114" x2="250" y2="122"/><text x="250" y="136" text-anchor="middle" class="sm">2018</text>
+  <line class="ln" x1="418" y1="114" x2="418" y2="122"/><text x="418" y="136" text-anchor="middle" class="sm">2022</text>
+  <line class="ln" x1="586" y1="114" x2="586" y2="122"/><text x="586" y="136" text-anchor="middle" class="sm">2026</text>
+</svg>
+<figcaption>既定で最優先になる鍵交換の移り変わり（双方が対応している場合）。耐量子のハイブリッド方式が既定になって4年以上たつ。</figcaption>
+</figure>
+
 <h2>なぜハイブリッドなのか</h2>
 <p>ML-KEM や NTRU Prime は量子コンピュータに強いと考えられていますが、楕円曲線暗号ほど長い実績がありません。そこで両方で鍵を作って組み合わせ、<b>どちらか片方が安全なら全体が安全</b>になるようにしています。</p>
 <ul>
   <li>ML-KEM (Module-Lattice-based KEM) — 2024年に米国 NIST が FIPS 203 として標準化した格子暗号ベースの方式。</li>
   <li>sntrup761 — NTRU Prime を元にした方式。OpenSSH が先行して 9.0 で既定にした。</li>
 </ul>
+<figure>
+<svg viewBox="0 0 640 214" role="img" aria-label="ハイブリッド鍵交換で2つの共有秘密を結合する図">
+  <defs><marker id="ar-hy" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="20" width="420" height="44" rx="4"/>
+  <text x="22" y="38" font-weight="bold">X25519（楕円曲線 DH）</text>
+  <text x="22" y="56" class="sm">双方が公開値を送り合う → 共有秘密 K_CL</text>
+  <rect class="box" x="10" y="90" width="420" height="44" rx="4"/>
+  <text x="22" y="108" font-weight="bold">ML-KEM-768（格子暗号の KEM）</text>
+  <text x="22" y="126" class="sm">クライアントが公開鍵を送り、サーバーが暗号文で返す → 共有秘密 K_PQ</text>
+  <line class="ln" x1="430" y1="42" x2="470" y2="64" marker-end="url(#ar-hy)"/>
+  <line class="ln" x1="430" y1="112" x2="470" y2="84" marker-end="url(#ar-hy)"/>
+  <rect class="abox" x="470" y="52" width="160" height="44" rx="4"/>
+  <text x="550" y="78" text-anchor="middle" class="mono">SHA-256(K_PQ ‖ K_CL)</text>
+  <line class="ln" x1="550" y1="96" x2="550" y2="140" marker-end="url(#ar-hy)"/>
+  <rect class="abox" x="490" y="140" width="120" height="34" rx="4"/>
+  <text x="550" y="162" text-anchor="middle" font-weight="bold">共有秘密 K</text>
+  <text x="10" y="164" class="lt">片方が破られても、もう片方の秘密が</text>
+  <text x="10" y="184" class="lt">守られていれば K は分からない。</text>
+</svg>
+<figcaption>mlkem768x25519-sha256 の構成。2つの方式の公開値は同じメッセージにまとめて送られる。sntrup761x25519 も同じ考え方（ハッシュは SHA-512）。</figcaption>
+</figure>
 
 <h2>耐量子でない鍵交換の警告 (10.1〜)</h2>
 <p>OpenSSH 10.1 以降のクライアントは、耐量子でない鍵交換が選ばれると警告を表示します。相手のサーバーが古いことを示すサインです。</p>

@@ -27,6 +27,24 @@ ssh-add -d ~/.ssh/id_work        <span class="c"># 1つ削除</span>
 ssh-add -D                       <span class="c"># 全部削除</span>
 ssh-add -x                       <span class="c"># ロック（解除は -X）</span></code></pre>
 <p>ssh は環境変数 <code>SSH_AUTH_SOCK</code> の Unix ソケットを通じてエージェントと話します。</p>
+<figure>
+<svg viewBox="0 0 640 156" role="img" aria-label="ssh と ssh-agent と sshd の関係">
+  <defs><marker id="ar-ag" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="20" y="14" width="180" height="40" rx="4"/><text x="110" y="39" text-anchor="middle" font-weight="bold">ssh</text>
+  <rect class="abox" x="20" y="100" width="180" height="46" rx="4"/>
+  <text x="110" y="119" text-anchor="middle" font-weight="bold">ssh-agent</text>
+  <text x="110" y="137" text-anchor="middle" class="sm">復号済みの秘密鍵を保持</text>
+  <line class="ln" x1="90" y1="54" x2="90" y2="100" marker-end="url(#ar-ag)"/>
+  <line class="ln" x1="130" y1="100" x2="130" y2="54" marker-end="url(#ar-ag)"/>
+  <text x="142" y="72" class="sm">↓ 署名するデータ　↑ 署名だけ</text>
+  <text x="142" y="88" class="mono">SSH_AUTH_SOCK（Unix ソケット）</text>
+  <rect class="box" x="440" y="14" width="180" height="40" rx="4"/><text x="530" y="39" text-anchor="middle" font-weight="bold">sshd（サーバー）</text>
+  <line class="acc thick" x1="200" y1="34" x2="440" y2="34"/>
+  <text x="320" y="26" text-anchor="middle" class="sm">SSH 接続</text>
+  <text x="320" y="50" text-anchor="middle" class="sm lt">秘密鍵は渡らない。署名だけが届く</text>
+</svg>
+<figcaption>ssh-agent の役割。ssh 本体も秘密鍵を持たず、署名をエージェントに頼む。</figcaption>
+</figure>
 
 <h3>自動で追加する</h3>
 <pre><code><span class="c"># ~/.ssh/config</span>
@@ -37,6 +55,24 @@ Host *
 
 <h2 id="forward">エージェント転送 (-A) の危険</h2>
 <p><code>ssh -A</code> でログインすると、そのサーバー上からも手元のエージェントを使えます。踏み台から先のサーバーへ鍵をコピーせずに入れて便利ですが、<b>そのサーバーの root（や侵入者）は、接続している間あなたの鍵で自由に署名できます</b>。鍵が盗まれるわけではありませんが、なりすましには十分です。</p>
+<figure>
+<svg viewBox="0 0 640 200" role="img" aria-label="エージェント転送の仕組みと危険">
+  <defs><marker id="ar-fw" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="10" width="200" height="180" rx="6"/><text x="24" y="32" font-weight="bold">手元の PC</text>
+  <rect class="box" x="30" y="50" width="160" height="36" rx="4"/><text x="110" y="73" text-anchor="middle">ssh -A</text>
+  <rect class="abox" x="30" y="120" width="160" height="50" rx="4"/><text x="110" y="141" text-anchor="middle" font-weight="bold">ssh-agent</text><text x="110" y="159" text-anchor="middle" class="sm">秘密鍵</text>
+  <line class="ln" x1="110" y1="86" x2="110" y2="120" marker-start="url(#ar-fw)" marker-end="url(#ar-fw)"/>
+  <rect class="box" x="250" y="10" width="380" height="180" rx="6"/><text x="264" y="32" font-weight="bold">サーバー A</text>
+  <rect class="box" x="270" y="50" width="150" height="36" rx="4"/><text x="345" y="73" text-anchor="middle">sshd</text>
+  <rect class="box" x="270" y="120" width="150" height="50" rx="4"/><text x="345" y="141" text-anchor="middle">転送されたソケット</text><text x="345" y="159" text-anchor="middle" class="mono">SSH_AUTH_SOCK</text>
+  <line class="ln" x1="345" y1="86" x2="345" y2="120" marker-start="url(#ar-fw)" marker-end="url(#ar-fw)"/>
+  <line class="acc thick" x1="190" y1="68" x2="270" y2="68"/>
+  <rect class="box" x="460" y="120" width="150" height="50" rx="4"/><text x="535" y="141" text-anchor="middle" class="tb" font-weight="bold">root・侵入者</text><text x="535" y="159" text-anchor="middle" class="sm">あなたとして署名</text>
+  <line class="ln dash" x1="460" y1="145" x2="420" y2="145" marker-end="url(#ar-fw)"/>
+  <text x="440" y="73" class="sm lt">接続中ずっと使える</text>
+</svg>
+<figcaption>エージェント転送 (-A)。サーバー A のソケットへの依頼は SSH 接続を通って手元のエージェントに届く。</figcaption>
+</figure>
 <p>代わりの方法:</p>
 <ul>
   <li><b>ProxyJump (<code>-J</code>) を使う</b> — 踏み台を経由するだけなら転送は不要。認証は手元から直接行われる。→ <a href="../guide/forwarding.html#jump">踏み台</a></li>

@@ -20,16 +20,58 @@
 <span class="c"># 手元の localhost:15432 → (bastion 経由) → db.internal:5432</span>
 psql -h localhost -p 15432</code></pre>
 <p>書式は <code>-L [手元のアドレス:]手元のポート:接続先ホスト:接続先ポート</code>。接続先ホストは <b>SSH サーバーから見た</b>名前です。<code>localhost</code> と書けばサーバー自身を指します。</p>
+<figure>
+<svg viewBox="0 0 640 140" role="img" aria-label="ローカル転送の図">
+  <defs><marker id="ar-l" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="30" width="170" height="56" rx="4"/><text x="95" y="52" text-anchor="middle" font-weight="bold">手元の PC</text><text x="95" y="72" text-anchor="middle" class="sm">localhost:15432 で待ち受け</text>
+  <rect class="box" x="260" y="30" width="140" height="56" rx="4"/><text x="330" y="52" text-anchor="middle" font-weight="bold">bastion</text><text x="330" y="72" text-anchor="middle" class="sm">sshd</text>
+  <rect class="box" x="480" y="30" width="150" height="56" rx="4"/><text x="555" y="52" text-anchor="middle" font-weight="bold">db.internal</text><text x="555" y="72" text-anchor="middle" class="sm">:5432</text>
+  <line class="acc thick" x1="180" y1="58" x2="260" y2="58"/><text x="220" y="22" text-anchor="middle" class="sm ta">SSH（暗号化）</text>
+  <line class="ln" x1="400" y1="58" x2="480" y2="58" marker-end="url(#ar-l)"/><text x="440" y="22" text-anchor="middle" class="sm">普通の TCP</text>
+  <text x="10" y="110" class="lt sm">psql → localhost:15432 → SSH の中を通る → bastion が db.internal:5432 に接続する。</text>
+  <text x="10" y="128" class="lt sm">接続先の名前は bastion で解決される。bastion → db.internal の区間は SSH の外（暗号化されない）。</text>
+</svg>
+<figcaption><code>ssh -L 15432:db.internal:5432 bastion</code></figcaption>
+</figure>
 
 <h2>リモート転送 (-R): 向こうから手元のサービスへ</h2>
 <pre><code>ssh -N -R 8080:localhost:3000 server
 <span class="c"># server の localhost:8080 → (トンネル) → 手元の localhost:3000</span></code></pre>
 <p>既定ではサーバーの localhost でしか待ち受けません。外部から受けたい場合はサーバー側で <code>GatewayPorts</code> の設定が必要です。手元のネットワークを外に開くことになるので、用が済んだらすぐ閉じてください。</p>
+<figure>
+<svg viewBox="0 0 640 140" role="img" aria-label="リモート転送の図">
+  <defs><marker id="ar-r" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="30" width="200" height="56" rx="4"/><text x="110" y="52" text-anchor="middle" font-weight="bold">手元の PC</text><text x="110" y="72" text-anchor="middle" class="sm">localhost:3000（開発中のサービス）</text>
+  <rect class="box" x="290" y="30" width="190" height="56" rx="4"/><text x="385" y="52" text-anchor="middle" font-weight="bold">server</text><text x="385" y="72" text-anchor="middle" class="sm">localhost:8080 で待ち受け</text>
+  <rect class="box" x="530" y="30" width="100" height="56" rx="4"/><text x="580" y="52" text-anchor="middle">接続する</text><text x="580" y="70" text-anchor="middle">プログラム</text>
+  <line class="acc thick" x1="210" y1="58" x2="290" y2="58"/><text x="250" y="22" text-anchor="middle" class="sm ta">SSH</text>
+  <line class="ln" x1="530" y1="58" x2="480" y2="58" marker-end="url(#ar-r)"/>
+  <text x="10" y="110" class="lt sm">SSH 接続は手元から張るが、待ち受けるのは server 側。</text>
+  <text x="10" y="128" class="lt sm">server の localhost:8080 への接続が、SSH の中を逆向きに通って手元の localhost:3000 に届く。</text>
+</svg>
+<figcaption><code>ssh -R 8080:localhost:3000 server</code></figcaption>
+</figure>
 
 <h2>動的転送 (-D): SOCKS プロキシ</h2>
 <pre><code>ssh -N -D 1080 server
 <span class="c"># ブラウザ等の SOCKS5 プロキシを localhost:1080 に設定すると、server から通信する</span>
 curl --socks5-hostname localhost:1080 http://intranet.example/</code></pre>
+<figure>
+<svg viewBox="0 0 640 140" role="img" aria-label="動的転送 SOCKS プロキシの図">
+  <defs><marker id="ar-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="36" width="100" height="44" rx="4"/><text x="60" y="63" text-anchor="middle">ブラウザ等</text>
+  <rect class="box" x="140" y="30" width="160" height="56" rx="4"/><text x="220" y="52" text-anchor="middle" font-weight="bold">ssh -D 1080</text><text x="220" y="72" text-anchor="middle" class="sm">SOCKS で待ち受け</text>
+  <rect class="box" x="370" y="30" width="110" height="56" rx="4"/><text x="425" y="63" text-anchor="middle" font-weight="bold">server</text>
+  <rect class="box" x="520" y="14" width="110" height="34" rx="4"/><text x="575" y="35" text-anchor="middle" class="sm">intranet.example</text>
+  <rect class="box" x="520" y="68" width="110" height="34" rx="4"/><text x="575" y="89" text-anchor="middle" class="sm">その他の宛先</text>
+  <line class="ln" x1="110" y1="58" x2="140" y2="58" marker-end="url(#ar-d)"/>
+  <line class="acc thick" x1="300" y1="58" x2="370" y2="58"/><text x="335" y="22" text-anchor="middle" class="sm ta">SSH</text>
+  <line class="ln" x1="480" y1="50" x2="520" y2="31" marker-end="url(#ar-d)"/>
+  <line class="ln" x1="480" y1="66" x2="520" y2="85" marker-end="url(#ar-d)"/>
+  <text x="10" y="126" class="lt sm">宛先はアプリが接続のたびに SOCKS で指定する。宛先から見ると接続元は server。</text>
+</svg>
+<figcaption><code>ssh -D 1080 server</code></figcaption>
+</figure>
 
 <h2 id="jump">踏み台 (ProxyJump)</h2>
 <pre><code>ssh -J bastion internal-host
@@ -37,6 +79,18 @@ ssh -J user1@bastion1,user2@bastion2 target   <span class="c"># 多段</span></c
 <pre><code><span class="c"># ~/.ssh/config</span>
 Host internal-*
     ProxyJump bastion.example.com</code></pre>
+<figure>
+<svg viewBox="0 0 640 134" role="img" aria-label="ProxyJump の二重の SSH の図">
+  <rect class="box" x="10" y="24" width="170" height="72" rx="4"/><text x="95" y="56" text-anchor="middle" font-weight="bold">手元の PC</text><text x="95" y="90" text-anchor="middle" class="sm">ssh -J bastion</text>
+  <rect class="box" x="270" y="24" width="110" height="72" rx="4"/><text x="325" y="56" text-anchor="middle" font-weight="bold">bastion</text>
+  <rect class="box" x="470" y="24" width="160" height="72" rx="4"/><text x="550" y="56" text-anchor="middle" font-weight="bold">internal-host</text><text x="550" y="90" text-anchor="middle" class="sm">sshd</text>
+  <line class="ln thick" x1="180" y1="40" x2="270" y2="40"/><text x="225" y="18" text-anchor="middle" class="sm">外側の SSH</text>
+  <line class="ln" x1="380" y1="40" x2="470" y2="40"/><text x="425" y="18" text-anchor="middle" class="sm">TCP（:22 へ）</text>
+  <line class="acc thick dash" x1="180" y1="72" x2="470" y2="72"/>
+  <text x="10" y="118" class="ta sm">点線 = 内側の SSH。暗号化と認証は手元と internal-host の間で行われ、bastion は中継するだけで中身は見えない。</text>
+</svg>
+<figcaption><code>ssh -J bastion internal-host</code></figcaption>
+</figure>
 <p>ProxyJump は踏み台上で <code>-L</code> 相当の転送をして、<b>手元から目的のホストへ直接 SSH を張ります</b>。暗号化も認証も手元と目的ホストの間で行われるので、</p>
 <ul>
   <li>踏み台に秘密鍵を置かなくてよい</li>

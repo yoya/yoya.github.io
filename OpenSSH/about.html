@@ -24,6 +24,29 @@
 <tr><td>認証</td><td>相手が本物か確かめる</td><td>サーバー: ホスト鍵の署名、ユーザー: 公開鍵やパスワード</td></tr>
 </table>
 
+<figure>
+<svg viewBox="0 0 640 236" role="img" aria-label="平文の通信と SSH の暗号化通信の比較">
+  <text x="20" y="20" font-weight="bold">telnet / ftp（平文）</text>
+  <rect class="box" x="20" y="30" width="110" height="40" rx="4"/><text x="75" y="55" text-anchor="middle">クライアント</text>
+  <rect class="box" x="510" y="30" width="110" height="40" rx="4"/><text x="565" y="55" text-anchor="middle">サーバー</text>
+  <line class="ln" x1="130" y1="50" x2="510" y2="50"/>
+  <text x="400" y="44" text-anchor="middle" class="mono">USER alice / PASS s3cret</text>
+  <line class="ln dash" x1="250" y1="50" x2="250" y2="82"/>
+  <rect class="box" x="200" y="82" width="100" height="28" rx="4"/><text x="250" y="101" text-anchor="middle">盗聴者</text>
+  <text x="312" y="101" class="tb">パスワードも中身もそのまま読める</text>
+
+  <text x="20" y="140" font-weight="bold">SSH</text>
+  <rect class="box" x="20" y="150" width="110" height="40" rx="4"/><text x="75" y="175" text-anchor="middle">クライアント</text>
+  <rect class="box" x="510" y="150" width="110" height="40" rx="4"/><text x="565" y="175" text-anchor="middle">サーバー</text>
+  <line class="acc thick" x1="130" y1="170" x2="510" y2="170"/>
+  <text x="400" y="162" text-anchor="middle" class="mono">9c 4e 07 d1 b2 5a 3f …（暗号文）</text>
+  <line class="ln dash" x1="250" y1="170" x2="250" y2="200"/>
+  <rect class="box" x="200" y="200" width="100" height="28" rx="4"/><text x="250" y="219" text-anchor="middle">盗聴者</text>
+  <text x="312" y="219" class="tg">読めない。書き換えれば検知される</text>
+</svg>
+<figcaption>平文のプロトコルと SSH。SSH では暗号化が始まってからパスワードなどを送る。</figcaption>
+</figure>
+
 <h2>成り立ち</h2>
 <ul>
   <li>1995年、Tatu Ylönen が最初の SSH (SSH-1) を公開。後に商用化されライセンスが厳しくなる。</li>

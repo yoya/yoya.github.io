@@ -24,11 +24,34 @@
 
 <h2>共通のルール</h2>
 <ul>
-  <li><b>最初に見つかった値が勝つ</b>。同じ項目を後で書いても上書きされない（一部の項目を除く）。だから個別の設定を先に、<code>Host *</code> のような共通設定を最後に書く。</li>
+  <li><b>最初に見つかった値が勝つ</b>。同じ項目を後で書いても上書きされない（一部の項目を除く）。だから個別の設定を先に、<code>Host *</code> のような共通設定を最後に書く。クライアントはコマンドライン → <code>~/.ssh/config</code> → <code>/etc/ssh/ssh_config</code> の順に読む。</li>
   <li><code>Include</code> で他のファイルを読み込める。多くの配布元は <code>/etc/ssh/sshd_config.d/*.conf</code> を先頭で読み込むので、<b>そこに書いた値が本体の sshd_config より優先</b>される。</li>
   <li>項目名は大文字小文字を区別しない。値は区別するものがある。</li>
   <li>アルゴリズム一覧の先頭に <code>+</code> で既定に追加、<code>-</code> で既定から削除、<code>^</code> で既定の先頭に移動。</li>
 </ul>
+
+<figure>
+<svg viewBox="0 0 640 150" role="img" aria-label="ssh が設定を読む順番と最初の値が勝つ規則">
+  <defs><marker id="ar-cf" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <text x="10" y="16" class="lt sm">ssh web を実行したときの Port の決まり方</text>
+  <rect class="box" x="10" y="28" width="190" height="80" rx="4"/>
+  <text x="22" y="48" font-weight="bold">1. コマンドライン</text>
+  <text x="22" y="72" class="sm lt">（-p や -o の指定なし）</text>
+  <rect class="abox" x="225" y="28" width="190" height="80" rx="4"/>
+  <text x="237" y="48" font-weight="bold" class="mono">2. ~/.ssh/config</text>
+  <text x="237" y="72" class="mono">Host web</text>
+  <text x="257" y="90" class="mono">Port 2222</text>
+  <rect class="box" x="440" y="28" width="190" height="80" rx="4"/>
+  <text x="452" y="48" font-weight="bold" class="mono">3. /etc/ssh/ssh_config</text>
+  <text x="452" y="72" class="mono">Host *</text>
+  <text x="472" y="90" class="mono">Port 22</text>
+  <line class="ln" x1="200" y1="68" x2="225" y2="68" marker-end="url(#ar-cf)"/>
+  <line class="ln" x1="415" y1="68" x2="440" y2="68" marker-end="url(#ar-cf)"/>
+  <text x="320" y="130" text-anchor="middle" class="tg">ここで 2222 に決まる</text>
+  <text x="535" y="130" text-anchor="middle" class="tb">決定済みなので無視</text>
+</svg>
+<figcaption>クライアント設定は上の順に読まれ、各項目は最初に見つかった値で確定する。</figcaption>
+</figure>
 
 <h2>実際に効いている値を確認する</h2>
 <pre><code>ssh -G host            <span class="c"># クライアント</span>

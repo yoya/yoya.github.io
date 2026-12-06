@@ -18,6 +18,32 @@
 
 <div class="note">SSH 証明書は OpenSSH 独自の簡素な形式で、HTTPS などで使う X.509 証明書とは別物です。</div>
 
+<figure>
+<svg viewBox="0 0 640 190" role="img" aria-label="ユーザー証明書による認証の図">
+  <defs><marker id="ar-ca" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="abox" x="230" y="10" width="180" height="46" rx="4"/>
+  <text x="320" y="29" text-anchor="middle" font-weight="bold">ユーザー CA</text>
+  <text x="320" y="47" text-anchor="middle" class="sm">秘密鍵は厳重に保管</text>
+  <rect class="box" x="10" y="110" width="190" height="66" rx="4"/>
+  <text x="105" y="129" text-anchor="middle" font-weight="bold">alice</text>
+  <text x="105" y="147" text-anchor="middle" class="mono">id_ed25519-cert.pub</text>
+  <text x="105" y="165" text-anchor="middle" class="sm">名前・期限・制限 + CA の署名</text>
+  <line class="ln" x1="280" y1="56" x2="150" y2="110" marker-end="url(#ar-ca)"/>
+  <text x="200" y="84" text-anchor="end" class="sm">公開鍵に署名して発行</text>
+  <rect class="box" x="452" y="88" width="180" height="70" rx="4"/>
+  <rect class="box" x="446" y="94" width="180" height="70" rx="4"/>
+  <rect class="box" x="440" y="100" width="180" height="70" rx="4"/>
+  <text x="530" y="122" text-anchor="middle" font-weight="bold">サーバー（何台でも）</text>
+  <text x="530" y="142" text-anchor="middle" class="sm">CA の公開鍵だけを信頼</text>
+  <text x="530" y="160" text-anchor="middle" class="sm">authorized_keys は不要</text>
+  <line class="ln dash" x1="360" y1="56" x2="500" y2="88" marker-end="url(#ar-ca)"/>
+  <text x="446" y="62" class="sm">CA 公開鍵を1回配る</text>
+  <line class="acc thick" x1="200" y1="140" x2="440" y2="140"/>
+  <text x="320" y="132" text-anchor="middle" class="sm">証明書 + 秘密鍵の署名で認証</text>
+</svg>
+<figcaption>ユーザー証明書。サーバーは CA の署名・プリンシパル・期限を確かめ、さらに秘密鍵を持っていることを署名で確かめる。ホスト証明書は向きが逆で、クライアントが CA を信頼する。</figcaption>
+</figure>
+
 <h2>ユーザー証明書</h2>
 <h3>1. CA 鍵を作る（厳重に保管）</h3>
 <pre><code>ssh-keygen -t ed25519 -f user_ca -C "user CA"</code></pre>

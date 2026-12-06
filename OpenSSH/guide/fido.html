@@ -22,6 +22,25 @@ ssh-keygen -t ecdsa-sk                      <span class="c"># 古いキー (U2F 
 ssh-keygen -t ed25519-sk -O verify-required <span class="c"># タッチに加えて PIN も必須</span>
 ssh-keygen -t ed25519-sk -O resident -O application=ssh:work   <span class="c"># キー内に保存</span></code></pre>
 <p>できた <code>id_ed25519_sk</code> は秘密鍵そのものではなく、キー内の秘密を呼び出すための「ハンドル」です。このファイルだけ盗まれても、キーがなければ署名できません。</p>
+<figure>
+<svg viewBox="0 0 640 252" role="img" aria-label="FIDO キーを使った公開鍵認証のシーケンス">
+  <defs><marker id="ar-sk" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <text x="90" y="20" text-anchor="middle" font-weight="bold">FIDO キー</text>
+  <text x="320" y="20" text-anchor="middle" font-weight="bold">ssh（手元）</text>
+  <text x="550" y="20" text-anchor="middle" font-weight="bold">sshd</text>
+  <line class="ln" x1="90" y1="30" x2="90" y2="244"/>
+  <line class="ln" x1="320" y1="30" x2="320" y2="244"/>
+  <line class="ln" x1="550" y1="30" x2="550" y2="244"/>
+  <line class="ln" x1="320" y1="60" x2="550" y2="60" marker-end="url(#ar-sk)"/><text x="335" y="54" class="sm">この公開鍵で認証したい</text>
+  <line class="ln" x1="550" y1="90" x2="320" y2="90" marker-end="url(#ar-sk)"/><text x="335" y="84" class="sm">PK_OK</text>
+  <line class="ln" x1="320" y1="125" x2="90" y2="125" marker-end="url(#ar-sk)"/><text x="105" y="119" class="sm">鍵ハンドル + 署名するデータ</text>
+  <text x="100" y="150" class="sm ta">タッチ（と PIN）を待って署名</text>
+  <line class="ln" x1="90" y1="180" x2="320" y2="180" marker-end="url(#ar-sk)"/><text x="105" y="174" class="sm">署名（タッチ等のフラグ・カウンタ付き）</text>
+  <line class="ln acc" x1="320" y1="212" x2="550" y2="212" marker-end="url(#ar-sk)"/><text x="335" y="206" class="sm">公開鍵 + 署名</text>
+  <text x="540" y="236" text-anchor="end" class="sm lt">署名とタッチのフラグを検証</text>
+</svg>
+<figcaption>-sk 鍵での認証。署名を作るのはキー自身で、PC 側には秘密が出てこない。</figcaption>
+</figure>
 
 <h2>resident 鍵（キー内保存）</h2>
 <p><code>-O resident</code> を付けるとハンドルもキーの中に保存され、別の PC でもキーを挿して次のようにすれば使えます。</p>

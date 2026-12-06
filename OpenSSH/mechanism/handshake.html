@@ -62,6 +62,35 @@
 
 <h2>4. 鍵の導出と NEWKEYS</h2>
 <p>K と H から、方向ごとの暗号鍵・IV・MAC 鍵を導出します。NEWKEYS を送り合った後のパケットはすべて暗号化されます。大量に通信した後や一定時間ごとに<b>鍵の再交換 (rekey)</b> が行われます（<code>RekeyLimit</code>）。</p>
+<figure>
+<svg viewBox="0 0 640 200" role="img" aria-label="共有秘密と交換ハッシュから6つの鍵を導出する図">
+  <defs><marker id="ar-kd" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="30" width="190" height="30" rx="4"/><text x="105" y="50" text-anchor="middle">共有秘密 K</text>
+  <rect class="box" x="10" y="68" width="190" height="30" rx="4"/><text x="105" y="88" text-anchor="middle">交換ハッシュ H</text>
+  <rect class="box" x="10" y="106" width="190" height="30" rx="4"/><text x="105" y="126" text-anchor="middle">セッション ID（最初の H）</text>
+  <line class="ln" x1="200" y1="45" x2="240" y2="72" marker-end="url(#ar-kd)"/>
+  <line class="ln" x1="200" y1="83" x2="240" y2="83" marker-end="url(#ar-kd)"/>
+  <line class="ln" x1="200" y1="121" x2="240" y2="94" marker-end="url(#ar-kd)"/>
+  <rect class="abox" x="240" y="61" width="120" height="44" rx="4"/>
+  <text x="300" y="80" text-anchor="middle" font-weight="bold">HASH</text>
+  <text x="300" y="97" text-anchor="middle" class="sm">文字 A〜F ごとに</text>
+  <g>
+  <rect class="box" x="410" y="14" width="210" height="24" rx="3"/><text x="420" y="31">A: IV（C→S）</text>
+  <rect class="box" x="410" y="44" width="210" height="24" rx="3"/><text x="420" y="61">B: IV（S→C）</text>
+  <rect class="box" x="410" y="74" width="210" height="24" rx="3"/><text x="420" y="91">C: 暗号鍵（C→S）</text>
+  <rect class="box" x="410" y="104" width="210" height="24" rx="3"/><text x="420" y="121">D: 暗号鍵（S→C）</text>
+  <rect class="box" x="410" y="134" width="210" height="24" rx="3"/><text x="420" y="151">E: MAC 鍵（C→S）</text>
+  <rect class="box" x="410" y="164" width="210" height="24" rx="3"/><text x="420" y="181">F: MAC 鍵（S→C）</text>
+  </g>
+  <line class="ln" x1="360" y1="83" x2="410" y2="26"/>
+  <line class="ln" x1="360" y1="83" x2="410" y2="56"/>
+  <line class="ln" x1="360" y1="83" x2="410" y2="86"/>
+  <line class="ln" x1="360" y1="83" x2="410" y2="116"/>
+  <line class="ln" x1="360" y1="83" x2="410" y2="146"/>
+  <line class="ln" x1="360" y1="83" x2="410" y2="176"/>
+</svg>
+<figcaption>鍵の導出（RFC 4253 7.2 節）。各鍵 = HASH(K ‖ H ‖ 文字 ‖ セッション ID)。C = クライアント、S = サーバー。方向ごとに別の鍵になる。AEAD 暗号では MAC 鍵は使わない。</figcaption>
+</figure>
 
 <h2 id="hostkey">ホスト鍵の確認と known_hosts</h2>
 <p>署名の検証で分かるのは「その公開鍵の持ち主と話している」ことだけです。<b>その公開鍵が本当に目的のサーバーのものか</b>は別に確かめる必要があります。初回接続時に出る次の表示がそれです。</p>
@@ -71,6 +100,31 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])?</code></pre
 <p>本来はサーバー管理者から別経路で聞いたフィンガープリントと照合します（プロンプトにフィンガープリントを貼り付けると比較してくれます）。サーバー側では次のコマンドで確認できます。</p>
 <pre><code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code></pre>
 <p><code>yes</code> と答えると公開鍵が <code>~/.ssh/known_hosts</code> に保存され、以後は照合されます。この方式を TOFU (Trust On First Use) と呼びます。</p>
+<figure>
+<svg viewBox="0 0 640 204" role="img" aria-label="known_hosts によるホスト鍵の照合の流れ">
+  <defs><marker id="ar-kh" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <rect class="box" x="10" y="80" width="130" height="44" rx="4"/>
+  <text x="75" y="98" text-anchor="middle">サーバーから</text><text x="75" y="116" text-anchor="middle">ホスト鍵が届く</text>
+  <line class="ln" x1="140" y1="102" x2="160" y2="102" marker-end="url(#ar-kh)"/>
+  <polygon class="abox" points="230,62 300,102 230,142 160,102"/>
+  <text x="230" y="99" text-anchor="middle" class="mono">known_hosts</text><text x="230" y="116" text-anchor="middle">と照合</text>
+  <line class="ln" x1="300" y1="102" x2="360" y2="32" marker-end="url(#ar-kh)"/>
+  <line class="ln" x1="300" y1="102" x2="360" y2="102" marker-end="url(#ar-kh)"/>
+  <line class="ln" x1="300" y1="102" x2="360" y2="172" marker-end="url(#ar-kh)"/>
+  <text x="324" y="58" text-anchor="end" class="sm">記録なし</text>
+  <text x="330" y="96" text-anchor="middle" class="sm">一致</text>
+  <text x="324" y="154" text-anchor="end" class="sm">不一致</text>
+  <rect class="box" x="360" y="10" width="270" height="44" rx="4"/>
+  <text x="372" y="28">フィンガープリントの確認を求める</text>
+  <text x="372" y="46" class="sm">yes なら known_hosts に保存して接続（TOFU）</text>
+  <rect class="box" x="360" y="80" width="270" height="44" rx="4"/>
+  <text x="372" y="107" class="tg">そのまま接続</text>
+  <rect class="box" x="360" y="150" width="270" height="44" rx="4"/>
+  <text x="372" y="168" class="tb">警告を出して接続を拒否</text>
+  <text x="372" y="186" class="sm">鍵の作り直しか中間者攻撃</text>
+</svg>
+<figcaption>ホスト鍵の照合（StrictHostKeyChecking が既定の ask の場合）。証明書を使う場合は CA の署名で判断する。</figcaption>
+</figure>
 
 <h3>「REMOTE HOST IDENTIFICATION HAS CHANGED!」</h3>
 <p>保存済みの鍵と違う鍵が届くと、接続は拒否されます。原因は次のどれかです。</p>

@@ -76,3 +76,15 @@ svg text { fill: var(--fg); font-size: 13px; font-family: inherit; }
 svg .ln { stroke: var(--fg); fill: none; }
 svg .lt { fill: var(--muted); }
 svg .box { fill: var(--box-bg); stroke: var(--line); }
+svg text.sm { font-size: 11px; }
+svg text.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+svg text.ta { fill: var(--accent); }
+svg text.tg { fill: var(--good); }
+svg text.tb { fill: var(--bad); }
+svg .acc { stroke: var(--accent); fill: none; }
+svg .thick { stroke-width: 3; }
+svg .dash { stroke-dasharray: 4 3; }
+svg .abox { fill: var(--box-bg); stroke: var(--accent); }
+svg .enc { fill: var(--code-bg); stroke: var(--accent); stroke-width: 2; }
+svg .mk { fill: var(--fg); }
+svg .mka { fill: var(--accent); }

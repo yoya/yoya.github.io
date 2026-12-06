@@ -51,6 +51,20 @@ done</code></pre>
 
 <h3>etm とは</h3>
 <p>SSH の元の仕様は「平文に MAC を付けてから暗号化 (Encrypt-and-MAC)」で、復号してからでないと改ざんを検知できず、CBC と組み合わせると攻撃の糸口になりました。<code>-etm</code> は「暗号化した後の暗号文に MAC を付ける (Encrypt-then-MAC)」方式で、受け取ったらまず MAC を確認し、不正なら復号しません。こちらが安全です。</p>
+<figure>
+<svg viewBox="0 0 640 196" role="img" aria-label="Encrypt-and-MAC と Encrypt-then-MAC のパケット構造">
+  <text x="20" y="20" font-weight="bold">Encrypt-and-MAC（従来の hmac-sha2-256 など）</text>
+  <rect class="enc" x="20" y="30" width="440" height="32"/><text x="240" y="51" text-anchor="middle">長さ・パディング長・ペイロード・パディング</text>
+  <rect class="box" x="460" y="30" width="160" height="32"/><text x="540" y="51" text-anchor="middle">MAC（平文から計算）</text>
+  <text x="20" y="82" class="tb sm">受信側は先に復号しないと MAC を確かめられない（長さの復号結果も信じて読むことになる）</text>
+  <text x="20" y="116" font-weight="bold">Encrypt-then-MAC（-etm）</text>
+  <rect class="box" x="20" y="126" width="80" height="32"/><text x="60" y="147" text-anchor="middle">長さ</text>
+  <rect class="enc" x="100" y="126" width="360" height="32"/><text x="280" y="147" text-anchor="middle">パディング長・ペイロード・パディング</text>
+  <rect class="box" x="460" y="126" width="160" height="32"/><text x="540" y="147" text-anchor="middle">MAC（暗号文から計算）</text>
+  <text x="20" y="178" class="tg sm">受信側はまず MAC を確認し、不正なパケットは復号しない</text>
+</svg>
+<figcaption>青枠が暗号化される部分。MAC の計算にはどちらもパケット番号を含める。</figcaption>
+</figure>
 
 <h2>圧縮</h2>
 <p><code>Compression yes</code>（<code>ssh -C</code>）で zlib 圧縮を使えます。遅い回線でテキスト中心なら効果がありますが、速い回線ではかえって遅くなります。また、暗号化前の圧縮は、攻撃者が中身の一部を制御できる場合に情報漏れの原因となりうるため、OpenSSH は圧縮を認証後にしか開始せず、10.6 では複数チャネル間の漏れを抑えるため圧縮の効き方を弱めています。</p>

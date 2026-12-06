@@ -35,6 +35,22 @@
   <li>クライアントは<b>セッション ID・ユーザー名・公開鍵などを含むデータ</b>に秘密鍵で署名して送る。</li>
   <li>サーバーが公開鍵で署名を検証し、正しければログインを許可。</li>
 </ol>
+<figure>
+<svg viewBox="0 0 640 250" role="img" aria-label="公開鍵認証のシーケンス">
+  <defs><marker id="ar-pk" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs>
+  <text x="100" y="20" text-anchor="middle" font-weight="bold">クライアント</text>
+  <text x="540" y="20" text-anchor="middle" font-weight="bold">サーバー</text>
+  <line class="ln" x1="100" y1="30" x2="100" y2="240"/>
+  <line class="ln" x1="540" y1="30" x2="540" y2="240"/>
+  <line class="ln" x1="100" y1="60" x2="540" y2="60" marker-end="url(#ar-pk)"/><text x="120" y="54">① この公開鍵で認証したい（公開鍵のみ）</text>
+  <line class="ln" x1="540" y1="100" x2="100" y2="100" marker-end="url(#ar-pk)"/><text x="120" y="94">② PK_OK（authorized_keys に登録あり）</text>
+  <text x="110" y="126" class="lt sm">秘密鍵でセッション ID・ユーザー名・公開鍵などに署名</text>
+  <line class="ln acc" x1="100" y1="160" x2="540" y2="160" marker-end="url(#ar-pk)"/><text x="120" y="154">③ 公開鍵 + 署名</text>
+  <text x="530" y="186" text-anchor="end" class="lt sm">登録済みの公開鍵で署名を検証</text>
+  <line class="ln" x1="540" y1="220" x2="100" y2="220" marker-end="url(#ar-pk)"/><text x="120" y="214" class="tg">④ SUCCESS（ログイン許可）</text>
+</svg>
+<figcaption>公開鍵認証。ネットワークに流れるのは公開鍵と署名だけで、秘密鍵は流れない。</figcaption>
+</figure>
 <p>秘密鍵そのものはネットワークに出ません。署名にセッション ID が含まれるため、別の接続で再利用もできません。パスワードと違い、<b>悪意あるサーバーに接続してしまっても秘密が漏れない</b>のが大きな利点です。</p>
 
 <div class="warn">手順 1 の性質上、サーバーは「このユーザーがこの公開鍵を持っているか」を試せます。ssh は持っている鍵を順番に全部提示するので、知らないサーバーに大量の鍵を見せないよう、<code>IdentitiesOnly yes</code> と <code>IdentityFile</code> で使う鍵を絞るのが良い習慣です。</div>
