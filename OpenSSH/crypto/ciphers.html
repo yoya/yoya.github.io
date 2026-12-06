@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暗号化と MAC</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="./">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">暗号</a> › 暗号化と MAC</div>
+<h1>暗号化 (Ciphers) と MAC</h1>
+<p class="lead">鍵交換で作った鍵を使って、実際の通信を暗号化し改ざんを検知する部分です。現在の既定はすべて十分に強く、選び方の違いは主に速度です。</p>
+
+<h2>暗号 (Ciphers)</h2>
+<table>
+<tr><th>名前</th><th>種類</th><th>鍵長</th><th>評価</th></tr>
+<tr><td><code>chacha20-poly1305@openssh.com</code></td><td>AEAD（ストリーム暗号）</td><td>256</td><td class="good">推奨。AES 命令のない CPU でも速い</td></tr>
+<tr><td><code>aes256-gcm@openssh.com</code></td><td>AEAD</td><td>256</td><td class="good">推奨。AES 命令 (AES-NI 等) があると非常に速い</td></tr>
+<tr><td><code>aes128-gcm@openssh.com</code></td><td>AEAD</td><td>128</td><td class="good">推奨</td></tr>
+<tr><td><code>aes128/192/256-ctr</code></td><td>CTR + 別途 MAC</td><td>128〜256</td><td class="good">良（MAC は etm 系と組み合わせる）</td></tr>
+<tr><td><code>aes128/192/256-cbc</code></td><td>CBC + 別途 MAC</td><td>128〜256</td><td class="bad">非推奨。7.6 からクライアント既定で提示しない</td></tr>
+<tr><td><code>3des-cbc</code></td><td>CBC、64 bit ブロック</td><td>168（実効 112）</td><td class="bad">危険（大量通信で Sweet32 の影響）。7.4 から既定外</td></tr>
+<tr><td><code>arcfour</code>, <code>blowfish-cbc</code>, <code>cast128-cbc</code></td><td>—</td><td>—</td><td class="bad">削除済み</td></tr>
+</table>
+<p>上流の既定の優先順は <code>chacha20-poly1305, aes128-gcm, aes256-gcm, aes128-ctr, aes192-ctr, aes256-ctr</code> です（10.0 以降。配布元が変えている場合あり）。</p>
+
+<h3>速度を気にする場合</h3>
+<p>大容量の転送で CPU がボトルネックになっているなら、暗号の速度を比べる価値があります。</p>
+<pre><code><span class="c"># 1GB 転送の時間を暗号ごとに比べる（手元とサーバーの両方の CPU が効く）</span>
+for c in chacha20-poly1305@openssh.com aes128-gcm@openssh.com aes256-gcm@openssh.com; do
+  echo "$c"; time (dd if=/dev/zero bs=1M count=1024 2&gt;/dev/null | ssh -c "$c" host 'cat &gt; /dev/null')
+done</code></pre>
+<p>多くの場合、ボトルネックは暗号ではなく回線の遅延やディスクです。</p>
+
+<h2 id="mac">MAC</h2>
+<p>AEAD 暗号 (chacha20-poly1305, aes-gcm) を使う場合、MAC は使われません。CTR / CBC 暗号を使う場合に、ここで選んだ MAC が使われます。</p>
+<table>
+<tr><th>名前</th><th>評価</th></tr>
+<tr><td><code>hmac-sha2-256-etm@openssh.com</code><br><code>hmac-sha2-512-etm@openssh.com</code></td><td class="good">推奨</td></tr>
+<tr><td><code>umac-128-etm@openssh.com</code></td><td class="good">推奨（高速）</td></tr>
+<tr><td><code>umac-64-etm@openssh.com</code></td><td class="ok">可（タグが 64 bit と短い）</td></tr>
+<tr><td><code>hmac-sha2-256</code>, <code>hmac-sha2-512</code>, <code>umac-*</code>（etm なし）</td><td class="ok">可（Encrypt-and-MAC 方式）</td></tr>
+<tr><td><code>hmac-sha1</code>, <code>hmac-sha1-etm</code></td><td class="ok">現時点で破られてはいないが、新規には使わない</td></tr>
+<tr><td><code>hmac-md5*</code>, <code>*-96</code></td><td class="bad">非推奨</td></tr>
+</table>
+
+<h3>etm とは</h3>
+<p>SSH の元の仕様は「平文に MAC を付けてから暗号化 (Encrypt-and-MAC)」で、復号してからでないと改ざんを検知できず、CBC と組み合わせると攻撃の糸口になりました。<code>-etm</code> は「暗号化した後の暗号文に MAC を付ける (Encrypt-then-MAC)」方式で、受け取ったらまず MAC を確認し、不正なら復号しません。こちらが安全です。</p>
+
+<h2>圧縮</h2>
+<p><code>Compression yes</code>（<code>ssh -C</code>）で zlib 圧縮を使えます。遅い回線でテキスト中心なら効果がありますが、速い回線ではかえって遅くなります。また、暗号化前の圧縮は、攻撃者が中身の一部を制御できる場合に情報漏れの原因となりうるため、OpenSSH は圧縮を認証後にしか開始せず、10.6 では複数チャネル間の漏れを抑えるため圧縮の効き方を弱めています。</p>
+
+<div class="pager"><a href="keys.html">← 鍵の種類と署名</a><a href="strength.html">強度と推奨 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

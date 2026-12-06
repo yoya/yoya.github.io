@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安全な運用と過去の脆弱性</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="./">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">実践</a> › 安全な運用</div>
+<h1>安全な運用と過去の脆弱性</h1>
+
+<h2>チェックリスト</h2>
+<h3>サーバー</h3>
+<ul>
+  <li>OpenSSH を<b>配布元のセキュリティ更新が届く版</b>に保ち、更新後は sshd を再起動する（再起動しないと古いプロセスが動き続ける）。</li>
+  <li>パスワード認証を止め、公開鍵（または証明書・FIDO）認証にする。</li>
+  <li><code>PermitRootLogin no</code>。管理は一般ユーザー + sudo で。</li>
+  <li><code>AllowGroups</code> などでログインできるユーザーを限定する。</li>
+  <li>可能なら接続元を絞る（ファイアウォール、VPN、踏み台の内側に置く）。</li>
+  <li>使わない機能（転送、X11）を止める。</li>
+  <li>authorized_keys を定期的に棚卸しする。退職者・不明な鍵を残さない。</li>
+  <li>ホスト鍵を複製イメージ間で共有しない。</li>
+</ul>
+<h3>クライアント</h3>
+<ul>
+  <li>秘密鍵にはパスフレーズを付けるか、FIDO キーを使う。</li>
+  <li>初回接続のフィンガープリントを確認する。<code>StrictHostKeyChecking no</code> を常用しない。</li>
+  <li><code>ForwardAgent yes</code> を <code>Host *</code> に書かない。踏み台は ProxyJump で。</li>
+  <li>秘密鍵をクラウドストレージやリポジトリに置かない。漏れたら authorized_keys から即削除する。</li>
+</ul>
+
+<h2>総当たり攻撃への対応</h2>
+<p>22 番ポートを公開すると、数分以内に世界中から自動のログイン試行が始まります。公開鍵認証のみにしていれば突破されることはまずありませんが、ログが埋まり負荷にもなります。</p>
+<ul>
+  <li><b>PerSourcePenalties</b>（9.8〜既定で有効）— sshd 自身が攻撃元を一時的に拒否。</li>
+  <li><b>fail2ban / sshguard</b> — ログを見てファイアウォールで拒否する外部ツール。</li>
+  <li><b>ポート番号の変更</b> — ノイズは減るが防御策ではない。</li>
+</ul>
+
+<h2>主な脆弱性の歴史</h2>
+<p>OpenSSH は非常に安全性の高いソフトウェアですが、それでも重大な問題は見つかっています。<b>更新し続けることが最も重要な対策</b>です。</p>
+<table>
+<tr><th>年</th><th>名前 / ID</th><th>内容</th><th>対処</th></tr>
+<tr><td>2016</td><td>CVE-2016-0777 (roaming)</td><td>実験的な roaming 機能により、悪意あるサーバーがクライアントのメモリ（秘密鍵を含みうる）を読めた</td><td>7.1p2 で機能を無効化</td></tr>
+<tr><td>2018</td><td>CVE-2018-15473</td><td>応答の違いからユーザー名の存在を推測できた</td><td>7.8 で修正</td></tr>
+<tr><td>2019</td><td>CVE-2019-6111 ほか</td><td>旧 scp プロトコルで、悪意あるサーバーが要求外のファイルを書き込めた</td><td>8.0 で修正。9.0 で scp が SFTP 方式に</td></tr>
+<tr><td>2023</td><td>Terrapin (CVE-2023-48795)</td><td>暗号化開始直後のメッセージを削除できるプロトコル上の弱点</td><td>9.6 の strict KEX（双方の対応が必要）</td></tr>
+<tr><td>2024</td><td>regreSSHion (CVE-2024-6387)</td><td>sshd のシグナル処理の競合により、認証前に root で任意コード実行されうる（glibc の Linux で、8.5p1〜9.7p1）</td><td>9.8 で修正</td></tr>
+<tr><td>2025</td><td>CVE-2025-26465 / 26466</td><td><code>VerifyHostKeyDNS</code> 有効時の中間者攻撃、認証前の資源消費 (DoS)</td><td>9.9p2 で修正</td></tr>
+</table>
+<p>2025年以降も、ユーザー名やコマンドラインに制御文字やシェルのメタ文字を含めた場合の問題などが継続的に修正されています。最新情報は公式の <a href="https://www.openssh.org/security.html">Security</a> と <a href="https://www.openssh.org/releasenotes.html">Release Notes</a> を確認してください。</p>
+
+<div class="note"><b>版番号だけで判断しない</b>: Debian / Ubuntu / RHEL などは、古い版番号のまま修正を取り込む（バックポートする）ことが多いので、<code>ssh -V</code> の版番号が古くても対策済みのことがあります。逆にサポート切れの OS では修正が届きません。配布元のセキュリティ情報で確認してください。</div>
+
+<h2>鍵が漏れたかもしれないとき</h2>
+<ol>
+  <li>その公開鍵を、登録している全サーバー・サービス（GitHub 等）の authorized_keys から削除する。</li>
+  <li>新しい鍵を作り、登録し直す。</li>
+  <li>サーバーのログ（<code>LogLevel VERBOSE</code> ならフィンガープリントが残る）で不審なログインを確認する。</li>
+  <li>証明書を使っているなら KRL に登録する。</li>
+</ol>
+
+<div class="pager"><a href="fido.html">← FIDO セキュリティキー</a><a href="troubleshooting.html">トラブルシューティング →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

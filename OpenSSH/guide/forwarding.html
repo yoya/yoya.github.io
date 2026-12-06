@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポート転送と踏み台</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="./">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">実践</a> › ポート転送と踏み台</div>
+<h1>ポート転送と踏み台</h1>
+
+<h2>ローカル転送 (-L): 手元から向こうのサービスへ</h2>
+<pre><code>ssh -N -L 15432:db.internal:5432 bastion
+<span class="c"># 手元の localhost:15432 → (bastion 経由) → db.internal:5432</span>
+psql -h localhost -p 15432</code></pre>
+<p>書式は <code>-L [手元のアドレス:]手元のポート:接続先ホスト:接続先ポート</code>。接続先ホストは <b>SSH サーバーから見た</b>名前です。<code>localhost</code> と書けばサーバー自身を指します。</p>
+
+<h2>リモート転送 (-R): 向こうから手元のサービスへ</h2>
+<pre><code>ssh -N -R 8080:localhost:3000 server
+<span class="c"># server の localhost:8080 → (トンネル) → 手元の localhost:3000</span></code></pre>
+<p>既定ではサーバーの localhost でしか待ち受けません。外部から受けたい場合はサーバー側で <code>GatewayPorts</code> の設定が必要です。手元のネットワークを外に開くことになるので、用が済んだらすぐ閉じてください。</p>
+
+<h2>動的転送 (-D): SOCKS プロキシ</h2>
+<pre><code>ssh -N -D 1080 server
+<span class="c"># ブラウザ等の SOCKS5 プロキシを localhost:1080 に設定すると、server から通信する</span>
+curl --socks5-hostname localhost:1080 http://intranet.example/</code></pre>
+
+<h2 id="jump">踏み台 (ProxyJump)</h2>
+<pre><code>ssh -J bastion internal-host
+ssh -J user1@bastion1,user2@bastion2 target   <span class="c"># 多段</span></code></pre>
+<pre><code><span class="c"># ~/.ssh/config</span>
+Host internal-*
+    ProxyJump bastion.example.com</code></pre>
+<p>ProxyJump は踏み台上で <code>-L</code> 相当の転送をして、<b>手元から目的のホストへ直接 SSH を張ります</b>。暗号化も認証も手元と目的ホストの間で行われるので、</p>
+<ul>
+  <li>踏み台に秘密鍵を置かなくてよい</li>
+  <li>エージェント転送 (<code>-A</code>) が不要</li>
+  <li>踏み台の管理者にも中身は見えない</li>
+</ul>
+<p>という利点があります。踏み台で「ssh してからもう一度 ssh」する運用より安全です。古い資料の <code>ProxyCommand ssh -W %h:%p bastion</code> は同じことの古い書き方です。</p>
+
+<h2>Unix ソケットの転送</h2>
+<pre><code>ssh -L /tmp/docker.sock:/var/run/docker.sock server
+ssh -L 5432:/var/run/postgresql/.s.PGSQL.5432 db-server</code></pre>
+
+<h2>転送を常駐させる</h2>
+<pre><code>ssh -f -N -o ExitOnForwardFailure=yes -L 15432:db.internal:5432 bastion</code></pre>
+<p><code>ExitOnForwardFailure</code> を付けると、ポートが使えないときに黙って続行せずに終了します。切れたら張り直したい場合は autossh や systemd のサービスにします。</p>
+
+<h2>サーバー側で制限する</h2>
+<table>
+<tr><th>sshd_config</th><th>効果</th></tr>
+<tr><td><code>AllowTcpForwarding no</code></td><td>TCP 転送を禁止</td></tr>
+<tr><td><code>PermitOpen host:port</code></td><td>-L の行き先を制限</td></tr>
+<tr><td><code>PermitListen port</code></td><td>-R で待ち受けられるポートを制限</td></tr>
+<tr><td><code>DisableForwarding yes</code></td><td>すべての転送を禁止</td></tr>
+</table>
+<p>ただしシェルを使えるユーザーは自分で中継プログラムを動かせるため、転送の禁止はシェルも禁止した場合にだけ実効性があります。</p>
+
+<div class="pager"><a href="./">← 実践ガイド</a><a href="certificates.html">SSH 証明書 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

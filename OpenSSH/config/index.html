@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定ファイル</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="./">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › 設定</div>
+<h1>設定ファイル</h1>
+
+<table>
+<tr><th>ファイル</th><th>対象</th><th>解説</th></tr>
+<tr><td><code>~/.ssh/config</code></td><td>自分の ssh / scp / sftp</td><td rowspan="2"><a href="client.html">クライアント設定</a></td></tr>
+<tr><td><code>/etc/ssh/ssh_config</code></td><td>全ユーザーのクライアント</td></tr>
+<tr><td><code>/etc/ssh/sshd_config</code></td><td>サーバー</td><td><a href="server.html">サーバー設定</a></td></tr>
+</table>
+
+<h2>共通のルール</h2>
+<ul>
+  <li><b>最初に見つかった値が勝つ</b>。同じ項目を後で書いても上書きされない（一部の項目を除く）。だから個別の設定を先に、<code>Host *</code> のような共通設定を最後に書く。</li>
+  <li><code>Include</code> で他のファイルを読み込める。多くの配布元は <code>/etc/ssh/sshd_config.d/*.conf</code> を先頭で読み込むので、<b>そこに書いた値が本体の sshd_config より優先</b>される。</li>
+  <li>項目名は大文字小文字を区別しない。値は区別するものがある。</li>
+  <li>アルゴリズム一覧の先頭に <code>+</code> で既定に追加、<code>-</code> で既定から削除、<code>^</code> で既定の先頭に移動。</li>
+</ul>
+
+<h2>実際に効いている値を確認する</h2>
+<pre><code>ssh -G host            <span class="c"># クライアント</span>
+sudo sshd -T           <span class="c"># サーバー</span></code></pre>
+<p>「書いたのに効かない」ときは、たいてい先に別の場所で同じ項目が設定されています。</p>
+
+<div class="pager"><a href="../crypto/strength.html">← 強度と推奨</a><a href="client.html">クライアント設定 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

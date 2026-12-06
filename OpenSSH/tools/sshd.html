@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sshd サーバー</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">ツール</a> › sshd</div>
+<h1>sshd — サーバー</h1>
+
+<h2>起動と再読み込み</h2>
+<pre><code>sudo systemctl status ssh        <span class="c"># Debian/Ubuntu（サービス名は ssh）</span>
+sudo systemctl status sshd       <span class="c"># RHEL/Fedora など</span>
+sudo sshd -t                     <span class="c"># 設定ファイルの文法チェック</span>
+sudo sshd -T                     <span class="c"># 最終的に有効な設定をすべて表示</span>
+sudo sshd -T -C user=alice,host=pc,addr=192.0.2.5   <span class="c"># Match 条件を当てはめて表示</span>
+sudo systemctl reload ssh        <span class="c"># 設定の再読み込み（既存の接続は切れない）</span></code></pre>
+
+<div class="warn"><b>リモートで設定を変えるときは、今の接続を閉じずに別の端末で新しく接続できることを確かめてから</b>閉じてください。<code>sshd -t</code> を通してから reload する習慣も大切です。</div>
+
+<h2>プロセス構成</h2>
+<p>sshd は被害を局所化するため、複数のプロセスに分かれて動きます。</p>
+<table>
+<tr><th>プロセス</th><th>役割</th></tr>
+<tr><td><code>sshd</code>（リスナー）</td><td>ポートで待ち受け、接続ごとに sshd-session を起動する（9.8 で分離）</td></tr>
+<tr><td><code>sshd-session</code></td><td>1つの接続を担当。特権を持つ監視側 (monitor) と、権限を落とした側に分かれる</td></tr>
+<tr><td><code>sshd-auth</code></td><td>認証前の処理（鍵交換、認証メッセージの解析）を担当する権限なしのプロセス（10.0 で分離）</td></tr>
+</table>
+<p>認証前の、誰からでも届くデータを扱う部分を権限のない小さなプロセスに閉じ込める設計（特権分離）です。そこにバグがあっても root 権限は直接取られにくくなっています。</p>
+
+<h2>ログ</h2>
+<pre><code>journalctl -u ssh -f             <span class="c"># systemd 環境</span>
+tail -f /var/log/auth.log        <span class="c"># Debian 系</span>
+tail -f /var/log/secure          <span class="c"># RHEL 系</span></code></pre>
+<p>認証に失敗する原因はクライアント側には詳しく出ません（攻撃者に情報を与えないため）。<b>サーバー側のログを見る</b>のが近道です。<code>LogLevel VERBOSE</code> にすると、ログインに使われた鍵のフィンガープリントも記録されます。</p>
+
+<h2>デバッグ起動</h2>
+<p>普段の sshd を止めずに、別ポートでデバッグ用の sshd を1回だけ起動できます。</p>
+<pre><code>sudo /usr/sbin/sshd -d -p 2222   <span class="c"># 前面で詳細ログを出し、1接続で終了</span>
+ssh -p 2222 -v user@server       <span class="c"># 別端末から接続</span></code></pre>
+
+<h2>設定</h2>
+<p>sshd_config の項目と安全な設定例は <a href="../config/server.html">サーバー設定</a> にまとめています。</p>
+
+<div class="pager"><a href="scp-sftp.html">← scp / sftp</a><a href="others.html">その他のツール →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

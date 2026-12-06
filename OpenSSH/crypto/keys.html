@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鍵の種類と署名</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="./">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">暗号</a> › 鍵の種類と署名</div>
+<h1>鍵の種類と署名アルゴリズム</h1>
+<p class="lead">ホスト鍵（サーバーの身元）とユーザー鍵（あなたの身元）は同じ種類の中から選びます。署名が破られるとなりすましが可能になりますが、鍵交換と違い「過去の通信が読まれる」ことはありません。</p>
+
+<h2>鍵の種類</h2>
+<table>
+<tr><th>ssh-keygen -t</th><th>鍵ファイル</th><th>強度の目安</th><th>評価</th></tr>
+<tr><td><code>ed25519</code></td><td><code>id_ed25519</code></td><td>128 bit 相当</td><td class="good">推奨・既定 (9.5〜)。速く、鍵が短く、実装ミスが起きにくい</td></tr>
+<tr><td><code>ed25519-sk</code></td><td><code>id_ed25519_sk</code></td><td>128 bit 相当</td><td class="good">FIDO キーが対応していれば最良</td></tr>
+<tr><td><code>ecdsa</code> (<code>-b 256/384/521</code>)</td><td><code>id_ecdsa</code></td><td>128 / 192 / 256 bit 相当</td><td class="ok">可。署名時の乱数が弱いと秘密鍵が漏れる性質がある</td></tr>
+<tr><td><code>ecdsa-sk</code></td><td><code>id_ecdsa_sk</code></td><td>128 bit 相当</td><td class="good">Ed25519 非対応の FIDO キー向け</td></tr>
+<tr><td><code>rsa</code> (<code>-b 3072</code> 以上)</td><td><code>id_rsa</code></td><td>3072 bit で 128 bit 相当</td><td class="ok">互換性用。2048 bit は約 112 bit 相当</td></tr>
+<tr><td><code>mldsa44-ed25519</code></td><td><code>id_mldsa44_ed25519</code></td><td>ML-DSA-44 + Ed25519</td><td>耐量子のハイブリッド署名。10.4 で実験的に追加、10.6 で有効化。相手も対応している必要がある</td></tr>
+<tr><td><code>dsa</code></td><td>—</td><td>1024 bit 固定</td><td class="bad">10.0 で削除</td></tr>
+</table>
+
+<h2>鍵の種類と署名アルゴリズムは別</h2>
+<p>RSA 鍵は1つの鍵で複数のハッシュ方式の署名を作れます。そのため「鍵の種類」と「署名アルゴリズム」は区別されます。</p>
+<table>
+<tr><th>署名アルゴリズム</th><th>ハッシュ</th><th>状態</th></tr>
+<tr><td><code>rsa-sha2-512</code></td><td>SHA-512</td><td class="good">使用可</td></tr>
+<tr><td><code>rsa-sha2-256</code></td><td>SHA-256</td><td class="good">使用可</td></tr>
+<tr><td><code>ssh-rsa</code></td><td>SHA-1</td><td class="bad">8.8 で既定無効</td></tr>
+</table>
+<p>「8.8 で RSA 鍵が使えなくなった」と言われることがありますが、無効になったのは SHA-1 の署名方式だけです。<b>RSA 鍵自体はそのまま使えます</b>。ただし相手が rsa-sha2 に対応していない（OpenSSH 7.2 より古いなど）と繋がりません。</p>
+
+<h2>どれを選ぶか</h2>
+<ul>
+  <li>普通は <b>Ed25519</b>。</li>
+  <li>FIDO キーを持っているなら <b>ed25519-sk</b>。</li>
+  <li>相手が古くて Ed25519 を受け付けない（古いネットワーク機器、一部のクラウドの古い仕組み）場合だけ <b>RSA 3072 bit 以上</b>。</li>
+  <li>耐量子の署名は、署名が後から破られても過去の通信は読まれないため、鍵交換ほど急ぐ必要はありません。双方が 10.6 以降に揃った段階で検討すれば十分です。</li>
+</ul>
+<p>複数の鍵を持って使い分けることもできます（<a href="../config/client.html">クライアント設定</a>で <code>IdentityFile</code> を指定）。</p>
+
+<h2>秘密鍵ファイルの形式</h2>
+<table>
+<tr><th>先頭行</th><th>形式</th></tr>
+<tr><td><code>-----BEGIN OPENSSH PRIVATE KEY-----</code></td><td>OpenSSH 形式（7.8 以降の既定）。パスフレーズの鍵導出に bcrypt_pbkdf を使う</td></tr>
+<tr><td><code>-----BEGIN RSA PRIVATE KEY-----</code></td><td>旧来の PEM 形式。古いツールとの互換用</td></tr>
+</table>
+<p>古いライブラリが新形式を読めないときは <code>ssh-keygen -p -m PEM -f key</code> で変換できます（RSA / ECDSA のみ）。</p>
+
+<h2>古い RSA ホストへの接続</h2>
+<pre><code><span class="c"># SHA-1 の RSA 署名しか使えない古いサーバー（そのホストだけに限定）</span>
+Host legacy
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa</code></pre>
+
+<div class="pager"><a href="kex.html">← 鍵交換</a><a href="ciphers.html">暗号化と MAC →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

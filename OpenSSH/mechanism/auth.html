@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ユーザー認証</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="./">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">仕組み</a> › ユーザー認証</div>
+<h1>ユーザー認証</h1>
+<p class="lead">暗号化された通信路ができた後、クライアントは「誰としてログインしたいか」と「その証明」を送ります。サーバーは使える方式の一覧を返し、クライアントは順に試します。</p>
+
+<h2>方式の一覧</h2>
+<table>
+<tr><th>方式</th><th>証明するもの</th><th>評価</th></tr>
+<tr><td><code>publickey</code></td><td>登録済み公開鍵に対応する秘密鍵を持っていること</td><td class="good">推奨</td></tr>
+<tr><td><code>publickey</code>（証明書）</td><td>CA が署名した鍵を持っていること</td><td class="good">大規模向け</td></tr>
+<tr><td><code>publickey</code>（FIDO）</td><td>秘密鍵＋物理キーへのタッチ</td><td class="good">最も強い</td></tr>
+<tr><td><code>password</code></td><td>パスワードを知っていること</td><td class="bad">総当たり・使い回しに弱い</td></tr>
+<tr><td><code>keyboard-interactive</code></td><td>サーバーからの質問への回答（PAM 経由のパスワードやワンタイムコード）</td><td class="ok">OTP と組み合わせるなら可</td></tr>
+<tr><td><code>gssapi-with-mic</code></td><td>Kerberos のチケット</td><td>Active Directory などの社内環境</td></tr>
+<tr><td><code>hostbased</code></td><td>接続元マシンのホスト鍵（rhosts の後継）</td><td>特殊用途</td></tr>
+</table>
+
+<h2>公開鍵認証の流れ</h2>
+<ol>
+  <li>クライアントが「この公開鍵で認証したい」と公開鍵だけを送る。</li>
+  <li>サーバーは <code>~/.ssh/authorized_keys</code> にその鍵があるか調べ、あれば「OK、署名して」と返す。</li>
+  <li>クライアントは<b>セッション ID・ユーザー名・公開鍵などを含むデータ</b>に秘密鍵で署名して送る。</li>
+  <li>サーバーが公開鍵で署名を検証し、正しければログインを許可。</li>
+</ol>
+<p>秘密鍵そのものはネットワークに出ません。署名にセッション ID が含まれるため、別の接続で再利用もできません。パスワードと違い、<b>悪意あるサーバーに接続してしまっても秘密が漏れない</b>のが大きな利点です。</p>
+
+<div class="warn">手順 1 の性質上、サーバーは「このユーザーがこの公開鍵を持っているか」を試せます。ssh は持っている鍵を順番に全部提示するので、知らないサーバーに大量の鍵を見せないよう、<code>IdentitiesOnly yes</code> と <code>IdentityFile</code> で使う鍵を絞るのが良い習慣です。</div>
+
+<h2>authorized_keys の書式</h2>
+<pre><code><span class="c"># [オプション] 鍵種 公開鍵 コメント</span>
+ssh-ed25519 AAAAC3Nza... alice@laptop
+from="192.0.2.0/24",no-port-forwarding ssh-ed25519 AAAAC3Nza... backup-job
+command="/usr/local/bin/backup",restrict ssh-ed25519 AAAAC3Nza... backup-only</code></pre>
+<p>行頭のオプションで鍵ごとに権限を絞れます。</p>
+<table>
+<tr><th>オプション</th><th>効果</th></tr>
+<tr><td><code>restrict</code></td><td>転送・PTY・X11 などを全部禁止（必要なものだけ <code>pty</code> などで許可）</td></tr>
+<tr><td><code>command="..."</code></td><td>どんなコマンドを要求されてもこのコマンドだけを実行</td></tr>
+<tr><td><code>from="..."</code></td><td>接続元アドレスを制限</td></tr>
+<tr><td><code>expiry-time="YYYYMMDD"</code></td><td>有効期限</td></tr>
+<tr><td><code>no-agent-forwarding</code> など</td><td>個別の機能を禁止</td></tr>
+</table>
+<p>ファイルや <code>~/.ssh</code> がグループや他人から書き込み可能だと、sshd は安全のため鍵を無視します（<code>StrictModes</code>）。<code>chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys</code> にしておきます。</p>
+
+<h2>多要素認証</h2>
+<p>sshd の <code>AuthenticationMethods</code> で、複数の方式すべての成功を要求できます。</p>
+<pre><code><span class="c"># 公開鍵に加えてワンタイムコード (PAM 経由) を要求</span>
+AuthenticationMethods publickey,keyboard-interactive</code></pre>
+<p>FIDO セキュリティキーを使えば、鍵ファイル（持っているもの）とタッチ・PIN を1つの方式で兼ねられます（<a href="../guide/fido.html">FIDO セキュリティキー</a>）。</p>
+
+<h2>パスワード認証を使う場合の注意</h2>
+<ul>
+  <li>インターネットに公開したサーバーでは、パスワード総当たりの試行が常に来ます。可能なら <code>PasswordAuthentication no</code> に。</li>
+  <li>初回接続のホスト鍵確認を怠ると、偽サーバーにパスワードをそのまま渡すことになります。</li>
+</ul>
+
+<div class="pager"><a href="handshake.html">← 接続の確立</a><a href="channels.html">チャネル →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

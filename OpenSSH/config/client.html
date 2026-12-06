@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クライアント設定</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="./">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">設定</a> › クライアント</div>
+<h1>クライアント設定 (~/.ssh/config)</h1>
+<p class="lead">接続先ごとの設定に短い名前を付けておけば、<code>ssh -p 2222 -i ~/.ssh/work alice@203.0.113.5</code> が <code>ssh web</code> で済みます。scp・sftp・rsync・git もこの設定を使います。</p>
+
+<h2>基本の書き方</h2>
+<pre><code>Host web
+    HostName 203.0.113.5
+    User alice
+    Port 2222
+    IdentityFile ~/.ssh/id_work
+    IdentitiesOnly yes
+
+Host github.com
+    User git
+    IdentityFile ~/.ssh/id_github
+
+<span class="c"># 共通設定は最後に</span>
+Host *
+    ServerAliveInterval 60
+    AddKeysToAgent yes</code></pre>
+<p>ファイルのパーミッションは <code>600</code> にしておきます（他人が書き込めると ssh が拒否します）。</p>
+
+<h2>パターンと Match</h2>
+<pre><code>Host *.prod.example.com !bastion.prod.example.com
+    ProxyJump bastion.prod.example.com
+    User deploy
+
+<span class="c"># 条件で切り替え（社内 LAN にいるときだけ直接接続など）</span>
+Match host *.corp.example.com exec "! ip route | grep -q 10.0.0.0/8"
+    ProxyJump gateway.example.com</code></pre>
+<p><code>Match</code> には <code>host</code>, <code>user</code>, <code>localuser</code>, <code>exec</code>, <code>localnetwork</code> などの条件が使えます。10.0 で <code>version</code>, <code>sessiontype</code>, <code>command</code> も加わりました。</p>
+
+<h2>よく使う項目</h2>
+<table>
+<tr><th>項目</th><th>意味</th></tr>
+<tr><td><code>HostName</code></td><td>実際の接続先（<code>%h</code> で Host 名を参照可能）</td></tr>
+<tr><td><code>User</code>, <code>Port</code></td><td>ユーザー名、ポート</td></tr>
+<tr><td><code>IdentityFile</code></td><td>使う秘密鍵。複数書ける</td></tr>
+<tr><td><code>IdentitiesOnly yes</code></td><td>IdentityFile で指定した鍵だけを使う（エージェント内の他の鍵を提示しない）</td></tr>
+<tr><td><code>ProxyJump</code></td><td>踏み台経由（<a href="../guide/forwarding.html#jump">踏み台</a>）</td></tr>
+<tr><td><code>LocalForward</code> / <code>RemoteForward</code> / <code>DynamicForward</code></td><td>ポート転送を常設</td></tr>
+<tr><td><code>ControlMaster</code> / <code>ControlPath</code> / <code>ControlPersist</code></td><td>接続の多重化（<a href="../mechanism/channels.html">チャネル</a>）</td></tr>
+<tr><td><code>ServerAliveInterval</code></td><td>無通信による切断の防止</td></tr>
+<tr><td><code>StrictHostKeyChecking</code></td><td><code>ask</code>（既定）/ <code>accept-new</code>（初回は自動で受け入れ、変化は拒否）/ <code>yes</code></td></tr>
+<tr><td><code>ForwardAgent</code></td><td>エージェント転送（既定 no。<a href="../tools/ssh-agent.html#forward">危険性</a>）</td></tr>
+<tr><td><code>Include</code></td><td>別ファイルを読み込む（例: <code>Include ~/.ssh/config.d/*</code>）</td></tr>
+<tr><td><code>CanonicalizeHostname</code></td><td>短いホスト名をドメイン付きに補完</td></tr>
+</table>
+
+<div class="warn"><code>StrictHostKeyChecking no</code> と <code>UserKnownHostsFile /dev/null</code> の組み合わせはネット上でよく見かけますが、ホスト鍵確認を完全に無効にし、中間者攻撃に無防備になります。使い捨ての検証環境に限定し、普段は <code>accept-new</code> を使ってください。</div>
+
+<h2>トークン</h2>
+<table>
+<tr><th>トークン</th><th>展開される値</th></tr>
+<tr><td><code>%h</code></td><td>接続先ホスト名</td></tr>
+<tr><td><code>%p</code></td><td>ポート</td></tr>
+<tr><td><code>%r</code></td><td>リモートのユーザー名</td></tr>
+<tr><td><code>%u</code></td><td>ローカルのユーザー名</td></tr>
+<tr><td><code>%C</code></td><td>接続情報のハッシュ（ControlPath に便利）</td></tr>
+<tr><td><code>%d</code></td><td>ホームディレクトリ</td></tr>
+</table>
+
+<h2>例: 仕事用と個人用の GitHub アカウント</h2>
+<pre><code>Host github-work
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_github_work
+    IdentitiesOnly yes
+
+<span class="c"># git clone git@github-work:company/repo.git</span></code></pre>
+
+<div class="pager"><a href="./">← 設定ファイル</a><a href="server.html">サーバー設定 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

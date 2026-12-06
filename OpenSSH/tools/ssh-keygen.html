@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssh-keygen</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">ツール</a> › ssh-keygen</div>
+<h1>ssh-keygen — 鍵の管理</h1>
+<p class="lead">鍵の作成だけでなく、フィンガープリント確認、known_hosts の操作、証明書の発行、ファイルへの署名までこなす多機能ツールです。</p>
+
+<h2>鍵を作る</h2>
+<pre><code>ssh-keygen                               <span class="c"># 既定 (9.5 以降は Ed25519)</span>
+ssh-keygen -t ed25519 -C "alice@laptop"  <span class="c"># コメント付き</span>
+ssh-keygen -t ed25519 -f ~/.ssh/id_work  <span class="c"># ファイル名を指定</span>
+ssh-keygen -t rsa -b 4096                <span class="c"># 古い相手向けの RSA</span>
+ssh-keygen -t ed25519-sk                 <span class="c"># FIDO セキュリティキー</span></code></pre>
+<p>どの鍵種を選ぶべきかは<a href="../crypto/keys.html">鍵の種類と署名</a>を参照してください。迷ったら <b>Ed25519</b> です。</p>
+
+<h3>パスフレーズ</h3>
+<p>秘密鍵ファイルはパスフレーズで暗号化して保存できます。ファイルが盗まれてもすぐには使えないので、<b>原則付けてください</b>。毎回の入力は <a href="ssh-agent.html">ssh-agent</a> で省けます。自動処理用で付けられない鍵は、<code>authorized_keys</code> の <code>command=</code> や <code>restrict</code> で権限を絞ります。</p>
+<pre><code>ssh-keygen -p -f ~/.ssh/id_ed25519       <span class="c"># パスフレーズを変更・追加</span>
+ssh-keygen -c -f ~/.ssh/id_ed25519       <span class="c"># コメントを変更</span></code></pre>
+<p>OpenSSH 形式の秘密鍵は bcrypt_pbkdf で鍵を導出します。<code>-a 100</code> のように回数を増やすと総当たりに強くなります（既定は 16。増やすと復号が遅くなる）。</p>
+
+<h2>公開鍵とフィンガープリントを見る</h2>
+<pre><code>ssh-keygen -lf ~/.ssh/id_ed25519.pub     <span class="c"># フィンガープリント</span>
+ssh-keygen -lvf ~/.ssh/id_ed25519.pub    <span class="c"># ランダムアート付き</span>
+ssh-keygen -y -f ~/.ssh/id_ed25519       <span class="c"># 秘密鍵から公開鍵を再生成</span></code></pre>
+
+<h2>known_hosts の操作</h2>
+<pre><code>ssh-keygen -F server.example.com         <span class="c"># 登録を探す</span>
+ssh-keygen -R server.example.com         <span class="c"># 登録を消す</span>
+ssh-keygen -H                            <span class="c"># ホスト名をハッシュ化（漏れても接続先が分かりにくい）</span></code></pre>
+
+<h2>形式の変換</h2>
+<pre><code>ssh-keygen -e -f key.pub -m RFC4716      <span class="c"># 他の製品向けに書き出し</span>
+ssh-keygen -i -f key.pub -m RFC4716      <span class="c"># 他の製品の公開鍵を取り込み</span>
+ssh-keygen -e -f key.pub -m PKCS8        <span class="c"># PEM 形式の公開鍵へ</span></code></pre>
+<p>PuTTY の .ppk は OpenSSH では読めないので、PuTTY 付属の <code>puttygen</code> で変換します。</p>
+
+<h2>サーバーのホスト鍵を作る</h2>
+<pre><code>sudo ssh-keygen -A    <span class="c"># 足りない種類のホスト鍵を既定の場所に作る</span></code></pre>
+<p>仮想マシンのイメージを複製したときは、全台が同じホスト鍵を持ってしまわないよう作り直します。</p>
+
+<h2>証明書の発行</h2>
+<pre><code>ssh-keygen -s ca_key -I alice -n alice,deploy -V +52w id_ed25519.pub  <span class="c"># ユーザー証明書</span>
+ssh-keygen -s ca_key -I web01 -h -n web01.example.com ssh_host_ed25519_key.pub  <span class="c"># ホスト証明書</span>
+ssh-keygen -L -f id_ed25519-cert.pub     <span class="c"># 証明書の中身を表示</span></code></pre>
+<p>詳しくは <a href="../guide/certificates.html">SSH 証明書</a> を参照。失効リスト (KRL) は <code>ssh-keygen -k</code> で作ります。</p>
+
+<h2>ファイルへの署名 (-Y)</h2>
+<p>SSH 鍵で任意のファイルに署名・検証できます。Git のコミット署名 (<code>gpg.format=ssh</code>) もこの仕組みです。</p>
+<pre><code>ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n file release.tar.gz
+<span class="c"># → release.tar.gz.sig ができる</span>
+
+<span class="c"># allowed_signers: 「名前 公開鍵」を並べたファイル</span>
+ssh-keygen -Y verify -f allowed_signers -I alice@example.com \
+    -n file -s release.tar.gz.sig &lt; release.tar.gz</code></pre>
+<p><code>-n</code> の名前空間 (file, git など) は、別用途の署名を流用されないためのものです。</p>
+
+<h2>FIDO キーからの取り出し</h2>
+<pre><code>ssh-keygen -K    <span class="c"># キー内に保存した (resident) 鍵のハンドルを取り出す</span></code></pre>
+
+<div class="pager"><a href="ssh.html">← ssh</a><a href="ssh-agent.html">ssh-agent →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>実践ガイド</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="./">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › 実践</div>
+<h1>実践ガイド</h1>
+<p class="lead">目的別のやり方と、運用上の注意をまとめています。</p>
+<table>
+<tr><th>ページ</th><th>こんなときに</th></tr>
+<tr><td><a href="forwarding.html">ポート転送と踏み台</a></td><td>社内の DB に手元から繋ぎたい、踏み台を越えたい、手元のサービスを一時的に外に見せたい</td></tr>
+<tr><td><a href="certificates.html">SSH 証明書</a></td><td>サーバーやユーザーが多く、authorized_keys や known_hosts の管理が大変</td></tr>
+<tr><td><a href="fido.html">FIDO セキュリティキー</a></td><td>秘密鍵が盗まれても使われないようにしたい</td></tr>
+<tr><td><a href="security.html">安全な運用と過去の脆弱性</a></td><td>サーバーを公開する前の確認、更新の重要性</td></tr>
+<tr><td><a href="troubleshooting.html">トラブルシューティング</a></td><td>繋がらない、Permission denied、遅い</td></tr>
+</table>
+<div class="pager"><a href="../config/server.html">← サーバー設定</a><a href="forwarding.html">ポート転送と踏み台 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scp と sftp</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">ツール</a> › scp / sftp</div>
+<h1>scp / sftp — ファイル転送</h1>
+
+<h2>scp</h2>
+<p><code>cp</code> と同じ感覚でホストをまたいでコピーします。</p>
+<pre><code>scp file.txt host:/tmp/              <span class="c"># 送る</span>
+scp host:/var/log/app.log .          <span class="c"># 受け取る</span>
+scp -r dir/ host:backup/             <span class="c"># ディレクトリごと</span>
+scp -P 2222 file.txt host:           <span class="c"># ポート（大文字 P）</span>
+scp -J bastion file.txt internal:    <span class="c"># 踏み台経由</span>
+scp -3 hostA:file hostB:             <span class="c"># 2台のリモート間（手元を経由）</span></code></pre>
+
+<h3>scp のプロトコルが変わった (9.0)</h3>
+<p>昔の scp は rcp 由来の独自プロトコルで、リモート側のシェルがファイル名を解釈するため、悪意あるサーバーが要求外のファイルを書き込めるなどの問題がありました。OpenSSH 9.0 から <b>scp は内部で SFTP プロトコルを使います</b>。</p>
+<p>違いが出るのは次のような場合です。古い動作が必要なときは <code>scp -O</code> を付けます。</p>
+<ul>
+  <li>SFTP に対応していないサーバー（一部の組み込み機器など）</li>
+  <li>リモートのワイルドカード展開やシェル変数に依存していた使い方</li>
+  <li>古い SFTP サーバーで <code>~</code> から始まるパス</li>
+</ul>
+
+<h2>sftp</h2>
+<p>FTP のような対話型のファイル転送です。中断した転送の再開や、リモートのファイル操作ができます。</p>
+<pre><code>sftp host
+sftp&gt; ls
+sftp&gt; cd /var/www
+sftp&gt; get -r logs          <span class="c"># 受け取る</span>
+sftp&gt; put site.tar.gz      <span class="c"># 送る</span>
+sftp&gt; reget big.iso        <span class="c"># 中断したダウンロードの再開（put は reput）</span>
+sftp&gt; lcd ~/Downloads      <span class="c"># 手元側の移動（l が付くと手元側）</span>
+sftp&gt; !ls                  <span class="c"># 手元でコマンド実行</span></code></pre>
+<p>バッチ処理: <code>sftp -b commands.txt host</code></p>
+
+<h2>どれを使う？</h2>
+<table>
+<tr><th>用途</th><th>おすすめ</th></tr>
+<tr><td>数個のファイルをさっと送る</td><td>scp</td></tr>
+<tr><td>リモートを見ながら操作したい</td><td>sftp</td></tr>
+<tr><td>大量ファイルの同期・差分転送・再開</td><td>rsync（転送路に ssh を使う。<code>rsync -av -e ssh src/ host:dst/</code>）</td></tr>
+<tr><td>GUI で</td><td>SFTP に対応したクライアント (FileZilla, Cyberduck, WinSCP など)</td></tr>
+<tr><td>リモートをローカルのようにマウント</td><td>sshfs</td></tr>
+</table>
+
+<h2>転送専用ユーザーを作る</h2>
+<p>シェルは使わせずファイル転送だけ許可したい場合は、sshd_config で sftp に限定し、chroot で見える範囲を制限します。</p>
+<pre><code>Match Group sftponly
+    ChrootDirectory /srv/sftp/%u
+    ForceCommand internal-sftp
+    DisableForwarding yes</code></pre>
+<p>ChrootDirectory に指定するディレクトリ（とその親すべて）は root 所有で、他者が書き込めない必要があります。ユーザーが書き込む場所はその下に作ります。</p>
+
+<div class="pager"><a href="ssh-agent.html">← ssh-agent</a><a href="sshd.html">sshd →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

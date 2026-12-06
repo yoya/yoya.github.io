@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>トラブルシューティング</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="./">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">実践</a> › トラブルシューティング</div>
+<h1>トラブルシューティング</h1>
+
+<h2>まず見るもの</h2>
+<ol>
+  <li><b>クライアントの詳細ログ</b>: <code>ssh -vvv host</code>。どの段階で止まったかが分かる。</li>
+  <li><b>サーバーのログ</b>: <code>journalctl -u ssh</code> / <code>/var/log/auth.log</code> / <code>/var/log/secure</code>。認証失敗の本当の理由はこちらにしか出ない。</li>
+  <li><b>適用されている設定</b>: <code>ssh -G host</code> / <code>sudo sshd -T</code>。</li>
+</ol>
+
+<h2>エラー別</h2>
+
+<h3>Connection refused</h3>
+<p>そのポートで誰も待ち受けていません。sshd が起動しているか、ポート番号が正しいかを確認します（<code>ss -tlnp | grep ssh</code>）。</p>
+
+<h3>Connection timed out / 応答がない</h3>
+<p>途中のファイアウォールやセキュリティグループで遮断されているか、アドレスが間違っています。<code>nc -vz host 22</code> で TCP が届くか確認します。</p>
+
+<h3>Permission denied (publickey)</h3>
+<p>公開鍵認証が通りませんでした。よくある原因:</p>
+<ul>
+  <li><b>パーミッション</b>: サーバー側の <code>~</code>, <code>~/.ssh</code>, <code>authorized_keys</code> がグループや他人から書き込み可能（サーバーログに <code>bad ownership or modes</code>）。
+<pre><code>chmod go-w ~ ; chmod 700 ~/.ssh ; chmod 600 ~/.ssh/authorized_keys</code></pre></li>
+  <li><b>違う鍵を提示している</b>: <code>ssh -v</code> の <code>Offering public key</code> 行で確認。<code>-i</code> や <code>IdentityFile</code> で指定する。</li>
+  <li><b>鍵が多すぎる</b>: エージェント内の鍵を順に試すうちに <code>MaxAuthTries</code> に達する（<code>Too many authentication failures</code>）。<code>IdentitiesOnly yes</code> で解決。</li>
+  <li><b>ユーザー名違い</b>: <code>ssh -G host | grep '^user '</code> で確認。</li>
+  <li><b>authorized_keys の書式</b>: 公開鍵が改行で途切れている、コピー時に余計な文字が入った。</li>
+  <li><b>SELinux</b>: RHEL 系で <code>~/.ssh</code> のラベルが不正。<code>restorecon -Rv ~/.ssh</code>。</li>
+  <li><b>アルゴリズム</b>: 古い RSA 鍵の SHA-1 署名しか使えない相手（<a href="../crypto/keys.html">鍵の種類</a>）。</li>
+</ul>
+
+<h3>no matching key exchange method / host key type / cipher found</h3>
+<p>双方に共通するアルゴリズムがありません。メッセージの <code>Their offer:</code> に相手の対応方式が出ます。相手が古い場合は、そのホストに限って <code>+</code> で追加します（<a href="../crypto/kex.html">鍵交換</a>参照）。</p>
+
+<h3>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</h3>
+<p>ホスト鍵が変わりました。理由を確認できた場合のみ <code>ssh-keygen -R host</code> で古い記録を消します（<a href="../mechanism/handshake.html#hostkey">ホスト鍵の確認</a>）。</p>
+
+<h3>WARNING: UNPROTECTED PRIVATE KEY FILE!</h3>
+<p>秘密鍵が他人から読めるため ssh が使用を拒否しています。<code>chmod 600 ~/.ssh/id_ed25519</code>。</p>
+
+<h3>** WARNING: connection is not using a post-quantum key exchange algorithm.</h3>
+<p>10.1 以降のクライアントが、耐量子でない鍵交換が使われたことを知らせています。サーバーの更新を検討してください（<a href="../crypto/kex.html">鍵交換</a>）。</p>
+
+<h2>遅い</h2>
+<h3>接続までに数秒〜数十秒かかる</h3>
+<ul>
+  <li><b>DNS の逆引き</b>: サーバーが接続元の名前を引いて待たされている。sshd_config で <code>UseDNS no</code>（多くの版で既定 no）。</li>
+  <li><b>GSSAPI</b>: Kerberos を使わない環境で試行して待つ。クライアントで <code>GSSAPIAuthentication no</code>。</li>
+  <li><code>ssh -vvv</code> の各行にどこで時間がかかっているか見る。何度も繋ぐなら ControlMaster で多重化。</li>
+</ul>
+<h3>転送が遅い</h3>
+<ul>
+  <li>遅延の大きい回線では、SSH のチャネルのウィンドウが上限になることがある。並列転送（rsync を複数、など）を検討。</li>
+  <li>CPU が非力なら暗号を比較（<a href="../crypto/ciphers.html">暗号化と MAC</a>）。</li>
+  <li>速い回線で <code>-C</code>（圧縮）を付けているなら外す。</li>
+</ul>
+
+<h2>切断される</h2>
+<ul>
+  <li><code>client_loop: send disconnect: Broken pipe</code> — 無通信で途中の機器に切られた。<code>ServerAliveInterval 60</code>。</li>
+  <li><code>Connection closed by ... [preauth]</code>（サーバーログ）— 認証前に切られた。PerSourcePenalties や MaxStartups による拒否のこともある。</li>
+</ul>
+
+<div class="pager"><a href="security.html">← 安全な運用</a><a href="../">トップへ</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

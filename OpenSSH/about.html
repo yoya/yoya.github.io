@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenSSH とは</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="./">OpenSSH 解説</a>
+  <nav><a href="about.html">とは</a><a href="mechanism/">仕組み</a><a href="tools/">ツール</a><a href="crypto/">暗号</a><a href="config/">設定</a><a href="guide/">実践</a></nav>
+</header>
+<main>
+<h1>OpenSSH とは</h1>
+<p class="lead">OpenSSH は SSH (Secure Shell) プロトコルを実装したフリーソフトウェアです。OpenBSD プロジェクトが開発しており、Linux・BSD・macOS では標準で入っていて、Windows 10 (1809) 以降にも同梱されています。世界の SSH 実装の大半を占めます。</p>
+
+<h2>SSH が解決する問題</h2>
+<p>かつてのリモートログイン (telnet, rlogin, rsh) やファイル転送 (ftp) は、パスワードも中身も平文で流していました。SSH は通信路に次の3つを与えます。</p>
+<table>
+<tr><th>性質</th><th>意味</th><th>SSH での実現手段</th></tr>
+<tr><td>機密性</td><td>盗聴されても中身が読めない</td><td>共通鍵暗号 (AES, ChaCha20)</td></tr>
+<tr><td>完全性</td><td>途中で改ざんされたら気付く</td><td>MAC / AEAD</td></tr>
+<tr><td>認証</td><td>相手が本物か確かめる</td><td>サーバー: ホスト鍵の署名、ユーザー: 公開鍵やパスワード</td></tr>
+</table>
+
+<h2>成り立ち</h2>
+<ul>
+  <li>1995年、Tatu Ylönen が最初の SSH (SSH-1) を公開。後に商用化されライセンスが厳しくなる。</li>
+  <li>1999年、OpenBSD の開発者が自由なライセンスの古い版を元に作り直し、OpenBSD 2.6 で OpenSSH として出荷。</li>
+  <li>2006年、改良版プロトコル SSH-2 が IETF で RFC 4250〜4254 として標準化。SSH-1 は設計上の弱点があり、OpenSSH 7.6 (2017) で完全に削除された。</li>
+</ul>
+
+<h2>2つの系統: OpenBSD 版と Portable 版</h2>
+<p>OpenSSH 本体は OpenBSD 専用に書かれています。他の OS 向けには移植層を足した <b>Portable OpenSSH</b> があり、版番号に <code>p1</code> のような接尾辞が付きます（例: <code>OpenSSH_10.2p1</code>）。Linux や macOS で使っているのはこちらです。</p>
+<p>暗号の計算は OpenSSL / LibreSSL を使いますが、Ed25519・ChaCha20-Poly1305 など一部は OpenSSH 内に独自実装を持っています。OS 配布元が独自の変更や既定値の上書きをしていることがあるので、配布元の説明も合わせて確認してください。</p>
+
+<h2>含まれるプログラム</h2>
+<table>
+<tr><th>プログラム</th><th>役割</th></tr>
+<tr><td><a href="tools/ssh.html">ssh</a></td><td>クライアント。ログイン、コマンド実行、ポート転送</td></tr>
+<tr><td><a href="tools/sshd.html">sshd</a></td><td>サーバー</td></tr>
+<tr><td><a href="tools/scp-sftp.html">scp / sftp</a></td><td>ファイル転送</td></tr>
+<tr><td><a href="tools/ssh-keygen.html">ssh-keygen</a></td><td>鍵の生成・管理、証明書の発行、署名</td></tr>
+<tr><td><a href="tools/ssh-agent.html">ssh-agent / ssh-add</a></td><td>秘密鍵をメモリに保持して認証を代行</td></tr>
+<tr><td><a href="tools/others.html">ssh-keyscan など</a></td><td>ホスト鍵の収集、補助プログラム</td></tr>
+</table>
+
+<h2>版ごとの大きな変化</h2>
+<p>既定値が変わると、古い相手と繋がらなくなることがあります。トラブル時はこの表を思い出してください。</p>
+<table>
+<tr><th>版 (公開日)</th><th>主な変化</th></tr>
+<tr><td>6.5 (2014)</td><td>Ed25519 鍵、curve25519 鍵交換、chacha20-poly1305 暗号を追加</td></tr>
+<tr><td>7.0 (2015-08)</td><td>ssh-dss (DSA) 鍵を既定で無効化</td></tr>
+<tr><td>7.4 (2016-12)</td><td>クライアントの既定から 3des-cbc を削除</td></tr>
+<tr><td>7.6 (2017-10)</td><td>SSH-1 を削除。CBC モード暗号を既定で提示しなくなる</td></tr>
+<tr><td>8.2 (2020-02)</td><td>FIDO/U2F セキュリティキー (<code>-sk</code> 鍵) に対応</td></tr>
+<tr><td>8.5 (2021-03)</td><td>Ed25519 を最優先の署名方式に。PerSourceMaxStartups 追加</td></tr>
+<tr><td>8.8 (2021-09)</td><td>SHA-1 を使う RSA 署名 (<code>ssh-rsa</code>) を既定で無効化</td></tr>
+<tr><td>9.0 (2022-04)</td><td>耐量子のハイブリッド鍵交換 sntrup761x25519 を既定に。scp が内部で SFTP プロトコルを使うように</td></tr>
+<tr><td>9.5 (2023-10)</td><td>ssh-keygen の既定鍵種が Ed25519 に</td></tr>
+<tr><td>9.6 (2023-12)</td><td>Terrapin 攻撃対策の「strict KEX」</td></tr>
+<tr><td>9.8 (2024-07)</td><td>sshd の重大な競合バグ (regreSSHion) 修正。sshd を sshd と sshd-session に分割。PerSourcePenalties を既定で有効化</td></tr>
+<tr><td>9.9 (2024-09)</td><td>ML-KEM を使う mlkem768x25519-sha256 を追加</td></tr>
+<tr><td>10.0 (2025-04)</td><td>mlkem768x25519-sha256 を既定に。DSA を完全削除。sshd が有限体 DH を既定で提示しなくなる。認証部分を sshd-auth に分離</td></tr>
+<tr><td>10.1 (2025-10)</td><td>耐量子でない鍵交換を使うと警告 (<code>WarnWeakCrypto</code>)</td></tr>
+<tr><td>10.4〜10.6 (2026)</td><td>耐量子署名 ssh-mldsa44-ed25519 を追加（10.4 で実験的、10.6 で有効化）。sshd 側にも WarnWeakCrypto</td></tr>
+</table>
+<p>詳細は公式の <a href="https://www.openssh.org/releasenotes.html">Release Notes</a> を参照してください。</p>
+
+<h2>関連する他の実装</h2>
+<ul>
+  <li><b>PuTTY</b> — Windows で広く使われてきたクライアント。鍵形式 (.ppk) が異なり、<code>puttygen</code> で相互変換できる。</li>
+  <li><b>Dropbear</b> — 組み込み機器向けの小さなサーバー/クライアント。</li>
+  <li><b>libssh / libssh2</b> — プログラムに組み込むためのライブラリ。</li>
+  <li><b>Go の x/crypto/ssh、Python の Paramiko</b> など — 各言語の実装。</li>
+</ul>
+
+<div class="pager"><a href="./">← トップ</a><a href="mechanism/">SSH の仕組み →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIDO セキュリティキー</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="./">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">実践</a> › FIDO セキュリティキー</div>
+<h1>FIDO セキュリティキー</h1>
+<p class="lead">OpenSSH 8.2 から、YubiKey などの FIDO/U2F 対応キーを SSH 鍵として使えます。署名のたびにキーへのタッチが必要で、秘密の本体はキーの中にあるため、<b>PC が乗っ取られても、キーが挿さっていてタッチしない限り鍵は使えません</b>。</p>
+
+<h2>鍵を作る</h2>
+<pre><code>ssh-keygen -t ed25519-sk                    <span class="c"># キーが Ed25519 に対応している場合</span>
+ssh-keygen -t ecdsa-sk                      <span class="c"># 古いキー (U2F のみ) の場合</span>
+ssh-keygen -t ed25519-sk -O verify-required <span class="c"># タッチに加えて PIN も必須</span>
+ssh-keygen -t ed25519-sk -O resident -O application=ssh:work   <span class="c"># キー内に保存</span></code></pre>
+<p>できた <code>id_ed25519_sk</code> は秘密鍵そのものではなく、キー内の秘密を呼び出すための「ハンドル」です。このファイルだけ盗まれても、キーがなければ署名できません。</p>
+
+<h2>resident 鍵（キー内保存）</h2>
+<p><code>-O resident</code> を付けるとハンドルもキーの中に保存され、別の PC でもキーを挿して次のようにすれば使えます。</p>
+<pre><code>ssh-add -K       <span class="c"># エージェントに直接読み込む</span>
+ssh-keygen -K    <span class="c"># ハンドルをファイルとして書き出す</span></code></pre>
+<p>便利な反面、キーを拾った人も取り出せるので、resident 鍵には <b>PIN を設定</b>しておきます。</p>
+
+<h2>サーバー側</h2>
+<p>サーバーは OpenSSH 8.2 以降なら特別な設定は不要で、公開鍵を authorized_keys に登録するだけです。タッチや PIN を必須にさせたい場合はオプションを付けます。</p>
+<pre><code><span class="c"># authorized_keys: この鍵は PIN 確認済みの署名のみ受け付ける</span>
+verify-required sk-ssh-ed25519@openssh.com AAAA... alice-yubikey
+
+<span class="c"># sshd_config: 全体でタッチ・PIN を必須に</span>
+PubkeyAuthOptions touch-required verify-required</code></pre>
+
+<h2>注意点</h2>
+<ul>
+  <li><b>キーをなくすとログインできなくなる</b>。予備のキーでもう1本作って登録しておく。</li>
+  <li>サーバーやライブラリが <code>sk-</code> 鍵に対応していないと使えない（GitHub などの主要サービスは対応済み）。</li>
+  <li>macOS 同梱の OpenSSH などでは、FIDO の処理部 (<code>SecurityKeyProvider</code>) が別途必要な場合がある。</li>
+  <li>リモート先で <code>-A</code> 転送した FIDO 鍵を使うときも、タッチは手元のキーで行う。</li>
+</ul>
+
+<div class="pager"><a href="certificates.html">← SSH 証明書</a><a href="security.html">安全な運用 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

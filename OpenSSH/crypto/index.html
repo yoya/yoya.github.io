@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>対応暗号</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="./">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › 暗号</div>
+<h1>対応暗号</h1>
+<p class="lead">SSH の接続では4種類のアルゴリズムが別々に交渉されます。それぞれ「何が破られると何が起きるか」が違うので、分けて考えます。</p>
+
+<table>
+<tr><th>種類</th><th>設定項目</th><th>役割</th><th>弱いと何が起きるか</th></tr>
+<tr><td><a href="kex.html">鍵交換</a></td><td><code>KexAlgorithms</code></td><td>共有秘密を作る</td><td>録画された通信が後から解読される</td></tr>
+<tr><td><a href="keys.html">ホスト鍵・ユーザー鍵の署名</a></td><td><code>HostKeyAlgorithms</code><br><code>PubkeyAcceptedAlgorithms</code></td><td>相手が本物か確かめる</td><td>サーバーやユーザーのなりすまし</td></tr>
+<tr><td><a href="ciphers.html">暗号</a></td><td><code>Ciphers</code></td><td>中身を隠す</td><td>盗聴</td></tr>
+<tr><td><a href="ciphers.html#mac">MAC</a></td><td><code>MACs</code></td><td>改ざん検知</td><td>改ざん・挿入（AEAD 暗号では使われない）</td></tr>
+</table>
+
+<h2>今の接続で何が使われているか</h2>
+<pre><code>ssh -v host exit 2&gt;&amp;1 | grep -E 'kex: (algorithm|host key|server-&gt;client|client-&gt;server)'</code></pre>
+<pre><code>debug1: kex: algorithm: mlkem768x25519-sha256
+debug1: kex: host key algorithm: ssh-ed25519
+debug1: kex: server-&gt;client cipher: chacha20-poly1305@openssh.com MAC: &lt;implicit&gt; compression: none
+debug1: kex: client-&gt;server cipher: chacha20-poly1305@openssh.com MAC: &lt;implicit&gt; compression: none</code></pre>
+<p><code>MAC: &lt;implicit&gt;</code> は AEAD 暗号なので別の MAC を使っていないという意味です。</p>
+
+<h2>対応一覧と既定値の確認</h2>
+<pre><code>ssh -Q kex          <span class="c"># 鍵交換</span>
+ssh -Q key          <span class="c"># 鍵の種類</span>
+ssh -Q sig          <span class="c"># 署名アルゴリズム</span>
+ssh -Q cipher       <span class="c"># 暗号</span>
+ssh -Q mac          <span class="c"># MAC</span>
+ssh -G host | grep -E '^(kexalgorithms|ciphers|macs|hostkeyalgorithms) '   <span class="c"># 実際の優先順</span>
+sudo sshd -T | grep -E '^(kexalgorithms|ciphers|macs) '                     <span class="c"># サーバー側</span></code></pre>
+<p><code>ssh -Q</code> は「ビルドに含まれているもの」で、既定で使うものとは限りません。既定で使う一覧は <code>ssh -G</code> で見ます。</p>
+
+<div class="note">既定値は <code>man ssh_config</code> に書かれていますが、OS の配布元が <code>/etc/ssh/ssh_config</code> などで上書きしていることがあります。たとえば macOS 同梱の OpenSSH 10.5 では、man の既定（ChaCha20 が先頭）と違い AES-GCM が先頭になっていました。実際の値は必ず <code>ssh -G</code> で確認してください。</div>
+
+<h2>名前の読み方</h2>
+<ul>
+  <li><code>@openssh.com</code> 付き — OpenSSH 独自の拡張（標準化前からあるもの）。後に IETF で標準名が付いたものは両方の名前を持つことがある（例: <code>curve25519-sha256</code> と <code>curve25519-sha256@libssh.org</code>）。</li>
+  <li><code>-cert-v01@openssh.com</code> — <a href="../guide/certificates.html">証明書</a>版。</li>
+  <li><code>sk-</code> — FIDO セキュリティキー用。</li>
+  <li><code>-etm</code> — Encrypt-then-MAC 方式の MAC。</li>
+</ul>
+
+<h2>このセクションのページ</h2>
+<ul class="toc">
+  <li><a href="kex.html">鍵交換 (KEX)</a> — 耐量子ハイブリッド方式を含む</li>
+  <li><a href="keys.html">鍵の種類と署名</a> — Ed25519 / ECDSA / RSA / ML-DSA</li>
+  <li><a href="ciphers.html">暗号化と MAC</a></li>
+  <li><a href="strength.html">強度の比較と推奨の組み合わせ</a></li>
+</ul>
+
+<div class="pager"><a href="../tools/others.html">← その他のツール</a><a href="kex.html">鍵交換 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>強度と推奨の組み合わせ</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="./">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">暗号</a> › 強度と推奨</div>
+<h1>暗号の強度と推奨の組み合わせ</h1>
+
+<h2>強度の物差し: ビット安全性</h2>
+<p>「n bit 安全」は、最良の攻撃でも 2<sup>n</sup> 回程度の計算が必要という意味です。128 bit あれば、従来型のコンピュータでの総当たりは現実的に不可能とされます。</p>
+<table>
+<tr><th>安全性 (bit)</th><th>共通鍵</th><th>楕円曲線</th><th>RSA / 有限体 DH</th><th>ハッシュ</th></tr>
+<tr><td>80（不十分）</td><td>—</td><td>—</td><td>1024</td><td>SHA-1 (衝突は既に実証)</td></tr>
+<tr><td>112</td><td>3DES</td><td>—</td><td>2048</td><td>—</td></tr>
+<tr><td>128</td><td>AES-128</td><td>P-256, Curve25519, Ed25519</td><td>3072</td><td>SHA-256</td></tr>
+<tr><td>192</td><td>AES-192</td><td>P-384</td><td>7680</td><td>SHA-384</td></tr>
+<tr><td>256</td><td>AES-256, ChaCha20</td><td>P-521</td><td>15360</td><td>SHA-512</td></tr>
+</table>
+<p>対応関係は NIST SP 800-57 の目安に基づきます。</p>
+
+<h3>量子コンピュータの影響</h3>
+<ul>
+  <li><b>公開鍵系（RSA、DH、楕円曲線）</b> — 十分大きな量子コンピュータがあれば Shor のアルゴリズムで解ける。鍵を大きくしても本質的な対策にならない。→ ML-KEM などの耐量子方式が必要。</li>
+  <li><b>共通鍵・ハッシュ</b> — Grover のアルゴリズムで安全性が最大で半分程度になると見積もられる。AES-256 や ChaCha20 (256 bit) なら余裕がある。</li>
+</ul>
+<p>今の通信を録っておいて将来解読する攻撃に対しては<b>鍵交換</b>が重要で、OpenSSH 9.0 以降の既定はすでに耐量子ハイブリッドです。</p>
+
+<h2>弱点は一番弱い部品で決まる</h2>
+<p>接続全体の強さは、4種類のうち最も弱いもので決まります。AES-256 を使っても鍵交換が 1024 bit DH なら意味がありません。下は組み合わせの例です。</p>
+<table>
+<tr><th>組み合わせ</th><th>鍵交換</th><th>署名</th><th>暗号 / MAC</th><th>評価</th></tr>
+<tr><td>OpenSSH 10.x 同士の既定</td><td>mlkem768x25519</td><td>Ed25519</td><td>chacha20-poly1305 または aes-gcm</td><td class="good">最良。耐量子</td></tr>
+<tr><td>OpenSSH 9.0〜9.9 相手</td><td>sntrup761x25519</td><td>Ed25519</td><td>同上</td><td class="good">耐量子</td></tr>
+<tr><td>OpenSSH 7.x〜8.x 相手</td><td>curve25519</td><td>Ed25519 / rsa-sha2</td><td>同上</td><td class="ok">現時点で十分。量子に弱い</td></tr>
+<tr><td>FIPS 方式に揃える</td><td>ecdh-nistp256 / 384<br>(または mlkem768nistp256)</td><td>ECDSA / RSA 3072+</td><td>aes-gcm, aes-ctr + hmac-sha2-etm</td><td class="ok">組織要件がある場合</td></tr>
+<tr><td>古いネットワーク機器</td><td>dh-group14-sha1</td><td>ssh-rsa (SHA-1)</td><td>aes-cbc + hmac-sha1</td><td class="bad">管理ネットワーク内に閉じ、早めに更新</td></tr>
+</table>
+
+<h2>推奨設定</h2>
+<h3>基本方針: 既定値のまま、新しい版を使う</h3>
+<p>現在の OpenSSH の既定値は十分に安全です。アルゴリズムを手で列挙すると、<b>新しい版で追加された、より強い方式を自分で締め出してしまう</b>ことがよく起きます（例: 列挙したまま 10.0 に上げたので ML-KEM が使われない）。まずは版を上げることが最も効果的です。</p>
+
+<h3>それでも絞りたい場合</h3>
+<p>既定から弱いものを<b>取り除く</b>書き方（<code>-</code> 付き）にすると、将来追加される方式を締め出しません。</p>
+<pre><code><span class="c"># sshd_config（サーバー）: 耐量子でない鍵交換と古い方式を外す例</span>
+KexAlgorithms -ecdh-sha2-*,diffie-hellman-*,curve25519-sha256,curve25519-sha256@libssh.org
+Ciphers -aes*-cbc,3des-cbc
+MACs -*-sha1*,*md5*,umac-64*</code></pre>
+<p>OpenSSH 10.5 の sshd でこの設定を <code>sshd -T</code> に通すと、次のように残ります。</p>
+<pre><code>kexalgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+ciphers chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr
+macs umac-128-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512</code></pre>
+<div class="warn">鍵交換を耐量子のみにすると、OpenSSH 8.x 以前や耐量子に未対応の他実装（古い PuTTY、一部のライブラリ）は接続できなくなります。利用者を確認してから適用し、適用前に <code>sudo sshd -T | grep kexalgorithms</code> で結果を確認してください。</div>
+
+<h3>確認ツール</h3>
+<ul>
+  <li><code>ssh -vv host</code> の <code>kex: algorithm</code> 行で実際の選択を見る。</li>
+  <li>外部の監査ツール（ssh-audit など）は、サーバーが提示している方式を一覧して評価してくれる。</li>
+</ul>
+
+<div class="pager"><a href="ciphers.html">← 暗号化と MAC</a><a href="../config/">設定ファイル →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

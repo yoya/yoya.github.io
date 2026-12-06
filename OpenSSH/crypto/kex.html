@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鍵交換 (KEX)</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="./">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">暗号</a> › 鍵交換</div>
+<h1>鍵交換 (KexAlgorithms)</h1>
+<p class="lead">鍵交換は通信全体の秘密を決める部分です。ここが破られると、録っておいた過去の通信がすべて読まれます。そのため OpenSSH は、将来の量子コンピュータまで見越した方式を早くから既定にしています。</p>
+
+<h2>一覧</h2>
+<table>
+<tr><th>名前</th><th>方式</th><th>耐量子</th><th>評価</th></tr>
+<tr><td><code>mlkem768x25519-sha256</code></td><td>ML-KEM-768 + X25519 のハイブリッド</td><td>○</td><td class="good">既定・最優先 (10.0〜)</td></tr>
+<tr><td><code>sntrup761x25519-sha512</code><br><small>(<code>@openssh.com</code> 版も)</small></td><td>Streamlined NTRU Prime + X25519 のハイブリッド</td><td>○</td><td class="good">良 (9.0〜9.9 の既定)</td></tr>
+<tr><td><code>mlkem768nistp256-sha256</code></td><td>ML-KEM-768 + NIST P-256 のハイブリッド</td><td>○</td><td class="good">良（NIST 系の方式に揃えたい環境向け。手元の 10.5 では既定一覧に入っていない）</td></tr>
+<tr><td><code>curve25519-sha256</code><br><small>(<code>@libssh.org</code> 版も)</small></td><td>X25519 (楕円曲線 DH)</td><td>×</td><td class="ok">現在は安全。将来の量子計算機に弱い</td></tr>
+<tr><td><code>ecdh-sha2-nistp256/384/521</code></td><td>NIST 曲線の ECDH</td><td>×</td><td class="ok">同上</td></tr>
+<tr><td><code>diffie-hellman-group-exchange-sha256</code></td><td>有限体 DH（サーバーが群を選ぶ）</td><td>×</td><td class="ok">可。サーバーの moduli 次第。10.0 から sshd の既定では提示しない</td></tr>
+<tr><td><code>diffie-hellman-group16-sha512</code><br><code>diffie-hellman-group18-sha512</code></td><td>有限体 DH 4096 / 8192 bit</td><td>×</td><td class="ok">可（遅い）。sshd の既定では提示しない (10.0〜)</td></tr>
+<tr><td><code>diffie-hellman-group14-sha256</code></td><td>有限体 DH 2048 bit</td><td>×</td><td class="ok">最低限。古い機器との互換用</td></tr>
+<tr><td><code>diffie-hellman-group14-sha1</code><br><code>diffie-hellman-group-exchange-sha1</code></td><td>SHA-1 を使う</td><td>×</td><td class="bad">非推奨（既定では無効）</td></tr>
+<tr><td><code>diffie-hellman-group1-sha1</code></td><td>1024 bit + SHA-1</td><td>×</td><td class="bad">危険（Logjam 級。既定では無効）</td></tr>
+</table>
+
+<h2>なぜハイブリッドなのか</h2>
+<p>ML-KEM や NTRU Prime は量子コンピュータに強いと考えられていますが、楕円曲線暗号ほど長い実績がありません。そこで両方で鍵を作って組み合わせ、<b>どちらか片方が安全なら全体が安全</b>になるようにしています。</p>
+<ul>
+  <li>ML-KEM (Module-Lattice-based KEM) — 2024年に米国 NIST が FIPS 203 として標準化した格子暗号ベースの方式。</li>
+  <li>sntrup761 — NTRU Prime を元にした方式。OpenSSH が先行して 9.0 で既定にした。</li>
+</ul>
+
+<h2>耐量子でない鍵交換の警告 (10.1〜)</h2>
+<p>OpenSSH 10.1 以降のクライアントは、耐量子でない鍵交換が選ばれると警告を表示します。相手のサーバーが古いことを示すサインです。</p>
+<pre><code><span class="c"># 対処できない相手に限って警告を止める（全体で止めないこと）</span>
+Host old-router
+    WarnWeakCrypto no-pq-kex</code></pre>
+<p>根本的にはサーバーを 9.0 以降（できれば 10.0 以降）に更新するのが正解です。10.6 からは sshd 側にも <code>WarnWeakCrypto</code> があります。</p>
+
+<h2>有限体 DH と moduli</h2>
+<p><code>diffie-hellman-group-exchange-*</code> では、サーバーが <code>/etc/ssh/moduli</code> から群（素数）を選びます。小さい素数を除いておくのが定番のハードニングです。</p>
+<pre><code><span class="c"># 3071 bit 未満の群を削除（元ファイルは残しておく）</span>
+awk '$5 &gt;= 3071' /etc/ssh/moduli &gt; /etc/ssh/moduli.safe
+sudo mv /etc/ssh/moduli.safe /etc/ssh/moduli</code></pre>
+
+<h2>古い機器に繋ぐとき</h2>
+<pre><code>Unable to negotiate with 192.0.2.1 port 22: no matching key exchange method found.
+Their offer: diffie-hellman-group1-sha1</code></pre>
+<p>どうしても接続が必要なら、<b>そのホストに限って</b>追加します。<code>+</code> を付けると既定に追加になります。</p>
+<pre><code>Host old-switch
+    KexAlgorithms +diffie-hellman-group14-sha1</code></pre>
+<p>相手がこの状態なら、ファームウェア更新や置き換えを検討すべきです。</p>
+
+<div class="pager"><a href="./">← 対応暗号</a><a href="keys.html">鍵の種類と署名 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSH の仕組み</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="./">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › 仕組み</div>
+<h1>SSH の仕組み</h1>
+<p class="lead">SSH-2 プロトコルは3つの層に分かれています。下の層が安全な通信路を作り、その上でユーザーを認証し、最後に複数の用途（シェル、転送など）を1本の接続に載せます。</p>
+
+<figure>
+<svg viewBox="0 0 640 250" role="img" aria-label="SSHプロトコルの3層構造">
+  <rect class="box" x="20" y="10" width="600" height="52" rx="4"/>
+  <text x="36" y="32" font-weight="bold">コネクション層 (RFC 4254)</text>
+  <text x="36" y="52" class="lt">チャネルの多重化: シェル、コマンド実行、SFTP、ポート転送、エージェント転送</text>
+  <rect class="box" x="20" y="72" width="600" height="52" rx="4"/>
+  <text x="36" y="94" font-weight="bold">ユーザー認証層 (RFC 4252)</text>
+  <text x="36" y="114" class="lt">公開鍵、パスワード、keyboard-interactive、GSSAPI、ホストベース</text>
+  <rect class="box" x="20" y="134" width="600" height="52" rx="4"/>
+  <text x="36" y="156" font-weight="bold">トランスポート層 (RFC 4253)</text>
+  <text x="36" y="176" class="lt">バージョン交換、アルゴリズム交渉、鍵交換、サーバー認証、暗号化と改ざん検知</text>
+  <rect class="box" x="20" y="196" width="600" height="40" rx="4"/>
+  <text x="36" y="221" font-weight="bold">TCP（通常ポート 22）</text>
+</svg>
+<figcaption>SSH-2 の層構造。全体のアーキテクチャは RFC 4251 に書かれている。</figcaption>
+</figure>
+
+<h2>接続から切断までの流れ</h2>
+<ol>
+  <li><b>TCP 接続</b> — クライアントがサーバーの 22 番ポートに接続。</li>
+  <li><b>バージョン交換</b> — 双方が <code>SSH-2.0-OpenSSH_10.2</code> のような1行を送る。</li>
+  <li><b>アルゴリズム交渉 (KEXINIT)</b> — 使える鍵交換・ホスト鍵・暗号・MAC・圧縮の一覧を送り合い、組み合わせを決める。</li>
+  <li><b>鍵交換</b> — 盗聴者には分からない共有の秘密を作る。同時にサーバーがホスト鍵で署名し、本物であることを示す。</li>
+  <li><b>暗号化開始 (NEWKEYS)</b> — 以降の通信はすべて暗号化・改ざん検知される。</li>
+  <li><b>ユーザー認証</b> — 暗号化された中でユーザーが自分を証明する。</li>
+  <li><b>チャネルを開く</b> — シェルやファイル転送などを開始。1本の接続に複数載せられる。</li>
+</ol>
+<p>大事なのは、<b>パスワードや公開鍵認証は暗号化が始まってから行われる</b>点と、<b>ユーザーより先にサーバーが認証される</b>点です。</p>
+
+<h2>このセクションのページ</h2>
+<ul class="toc">
+  <li><a href="crypto-basics.html">暗号の基礎</a> — SSH を理解するのに必要な暗号の部品</li>
+  <li><a href="handshake.html">接続の確立</a> — 手順 2〜5 の詳細、ホスト鍵と known_hosts</li>
+  <li><a href="auth.html">ユーザー認証</a> — 手順 6 の各方式</li>
+  <li><a href="channels.html">チャネル</a> — 手順 7、多重化と転送</li>
+</ul>
+
+<div class="pager"><a href="../about.html">← OpenSSH とは</a><a href="crypto-basics.html">暗号の基礎 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

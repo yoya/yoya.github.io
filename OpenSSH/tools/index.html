@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ツール群</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › ツール</div>
+<h1>ツール群と使い方</h1>
+<p class="lead">OpenSSH は役割ごとに分かれた複数のプログラムでできています。よく使うものから順に並べています。</p>
+
+<table>
+<tr><th>コマンド</th><th>役割</th><th>よく使う場面</th></tr>
+<tr><td><a href="ssh.html">ssh</a></td><td>クライアント</td><td>ログイン、リモートコマンド、ポート転送</td></tr>
+<tr><td><a href="ssh-keygen.html">ssh-keygen</a></td><td>鍵の管理</td><td>鍵の作成、パスフレーズ変更、フィンガープリント確認、証明書発行、ファイル署名</td></tr>
+<tr><td><a href="ssh-agent.html">ssh-agent / ssh-add</a></td><td>鍵の保持</td><td>パスフレーズ入力を1回にする、エージェント転送</td></tr>
+<tr><td><a href="scp-sftp.html">scp / sftp</a></td><td>ファイル転送</td><td>ファイルのコピー、対話的な転送</td></tr>
+<tr><td><a href="sshd.html">sshd</a></td><td>サーバー</td><td>SSH で接続を受ける側</td></tr>
+<tr><td><a href="others.html">ssh-keyscan, ssh-copy-id ほか</a></td><td>補助</td><td>ホスト鍵の収集、公開鍵の登録</td></tr>
+</table>
+
+<h2>ファイルの置き場所</h2>
+<table>
+<tr><th>パス</th><th>内容</th></tr>
+<tr><td><code>~/.ssh/config</code></td><td>ユーザーごとのクライアント設定</td></tr>
+<tr><td><code>~/.ssh/id_ed25519</code>, <code>.pub</code></td><td>自分の秘密鍵・公開鍵（鍵種ごとに名前が違う）</td></tr>
+<tr><td><code>~/.ssh/known_hosts</code></td><td>接続したことのあるサーバーのホスト鍵</td></tr>
+<tr><td><code>~/.ssh/authorized_keys</code></td><td>（サーバー側）ログインを許可する公開鍵</td></tr>
+<tr><td><code>/etc/ssh/ssh_config</code>, <code>ssh_config.d/</code></td><td>システム全体のクライアント設定</td></tr>
+<tr><td><code>/etc/ssh/sshd_config</code>, <code>sshd_config.d/</code></td><td>サーバー設定</td></tr>
+<tr><td><code>/etc/ssh/ssh_host_*_key</code></td><td>サーバーのホスト鍵</td></tr>
+</table>
+<p>マニュアル: <code>man ssh</code>, <code>man ssh_config</code>, <code>man sshd_config</code> が最も正確な情報源です。手元の版に合った内容が読めます。</p>
+
+<div class="pager"><a href="../mechanism/channels.html">← チャネル</a><a href="ssh.html">ssh →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

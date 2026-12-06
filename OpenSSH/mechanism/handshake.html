@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接続の確立</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="./">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">仕組み</a> › 接続の確立</div>
+<h1>接続の確立（トランスポート層）</h1>
+<p class="lead">ユーザー認証の前に、クライアントとサーバーは「使う暗号を決め」「共有秘密を作り」「サーバーが本物か確かめ」ます。ここが SSH の安全性の土台です。</p>
+
+<figure>
+<svg viewBox="0 0 640 400" role="img" aria-label="SSH鍵交換のシーケンス">
+  <text x="60" y="20" font-weight="bold">クライアント</text>
+  <text x="500" y="20" font-weight="bold">サーバー</text>
+  <line class="ln" x1="100" y1="30" x2="100" y2="390"/>
+  <line class="ln" x1="540" y1="30" x2="540" y2="390"/>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <g style="color:var(--fg)">
+  <line class="ln" x1="100" y1="55" x2="540" y2="55" marker-end="url(#ar)"/><text x="190" y="49">SSH-2.0-OpenSSH_10.x（バージョン）</text>
+  <line class="ln" x1="540" y1="85" x2="100" y2="85" marker-end="url(#ar)"/><text x="190" y="79">SSH-2.0-OpenSSH_10.x（バージョン）</text>
+  <line class="ln" x1="100" y1="125" x2="540" y2="125" marker-end="url(#ar)"/><text x="190" y="119">KEXINIT（対応アルゴリズム一覧）</text>
+  <line class="ln" x1="540" y1="155" x2="100" y2="155" marker-end="url(#ar)"/><text x="190" y="149">KEXINIT（対応アルゴリズム一覧）</text>
+  <line class="ln" x1="100" y1="200" x2="540" y2="200" marker-end="url(#ar)"/><text x="190" y="194">KEX 公開値（クライアント側）</text>
+  <line class="ln" x1="540" y1="250" x2="100" y2="250" marker-end="url(#ar)"/><text x="160" y="236">KEX 公開値 + ホスト公開鍵 + 交換ハッシュ H への署名</text>
+  <line class="ln" x1="100" y1="300" x2="540" y2="300" marker-end="url(#ar)"/><text x="190" y="294">NEWKEYS</text>
+  <line class="ln" x1="540" y1="330" x2="100" y2="330" marker-end="url(#ar)"/><text x="190" y="324">NEWKEYS</text>
+  </g>
+  <text x="110" y="275" class="lt">ホスト鍵を known_hosts と照合し、署名を検証</text>
+  <text x="110" y="370" class="lt">ここから先は暗号化（次はユーザー認証へ）</text>
+</svg>
+<figcaption>鍵交換の流れ（簡略）。ssh -v で各段階のログが見える。</figcaption>
+</figure>
+
+<h2>1. バージョン交換</h2>
+<p>接続直後、双方が平文で1行のバージョン文字列を送ります。<code>nc server 22</code> で確認できます。ここから相手の実装と版が分かるため、古い版を使い続けていると攻撃者に知られることになります。</p>
+
+<h2>2. アルゴリズム交渉 (KEXINIT)</h2>
+<p>双方が次の種類ごとに「使える方式の一覧（優先順）」を送ります。</p>
+<ul>
+  <li>鍵交換 (<code>KexAlgorithms</code>)</li>
+  <li>ホスト鍵の署名方式 (<code>HostKeyAlgorithms</code>)</li>
+  <li>暗号 (<code>Ciphers</code>)・MAC (<code>MACs</code>)・圧縮 — 送信方向と受信方向それぞれ</li>
+</ul>
+<p>各種類で<b>クライアントの一覧を先頭から見て、サーバーも対応している最初のもの</b>が選ばれます。共通するものが1つもないと <code>no matching key exchange method found</code> のようなエラーで切断されます。</p>
+
+<h2>3. 鍵交換とサーバー認証</h2>
+<p>選ばれた方式で鍵交換を行い、共有秘密 K を得ます。双方はそれまでのやりとり（バージョン文字列、KEXINIT、公開値、ホスト鍵など）と K をまとめてハッシュした<b>交換ハッシュ H</b> を計算します。</p>
+<p>サーバーは H に<b>ホスト秘密鍵で署名</b>して送ります。クライアントはホスト公開鍵で署名を検証することで、次の2つを同時に確かめます。</p>
+<ul>
+  <li>相手はそのホスト鍵の秘密鍵を持っている（本物のサーバーである）</li>
+  <li>途中のやりとりが改ざんされていない（H が一致する）</li>
+</ul>
+<p>最初の H は<b>セッション ID</b> として接続中ずっと使われ、ユーザー認証の署名にも含まれます。</p>
+
+<h2>4. 鍵の導出と NEWKEYS</h2>
+<p>K と H から、方向ごとの暗号鍵・IV・MAC 鍵を導出します。NEWKEYS を送り合った後のパケットはすべて暗号化されます。大量に通信した後や一定時間ごとに<b>鍵の再交換 (rekey)</b> が行われます（<code>RekeyLimit</code>）。</p>
+
+<h2 id="hostkey">ホスト鍵の確認と known_hosts</h2>
+<p>署名の検証で分かるのは「その公開鍵の持ち主と話している」ことだけです。<b>その公開鍵が本当に目的のサーバーのものか</b>は別に確かめる必要があります。初回接続時に出る次の表示がそれです。</p>
+<pre><code>The authenticity of host 'server.example.com (192.0.2.10)' can't be established.
+ED25519 key fingerprint is SHA256:....
+Are you sure you want to continue connecting (yes/no/[fingerprint])?</code></pre>
+<p>本来はサーバー管理者から別経路で聞いたフィンガープリントと照合します（プロンプトにフィンガープリントを貼り付けると比較してくれます）。サーバー側では次のコマンドで確認できます。</p>
+<pre><code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code></pre>
+<p><code>yes</code> と答えると公開鍵が <code>~/.ssh/known_hosts</code> に保存され、以後は照合されます。この方式を TOFU (Trust On First Use) と呼びます。</p>
+
+<h3>「REMOTE HOST IDENTIFICATION HAS CHANGED!」</h3>
+<p>保存済みの鍵と違う鍵が届くと、接続は拒否されます。原因は次のどれかです。</p>
+<ul>
+  <li>サーバーの再インストールや OS 入れ替えでホスト鍵が作り直された</li>
+  <li>同じ IP アドレスに別のマシンが割り当てられた</li>
+  <li><b>中間者攻撃</b>（誰かが通信に割り込んでいる）</li>
+</ul>
+<p>原因を確認できたら、古い記録を消してから接続し直します。</p>
+<pre><code>ssh-keygen -R server.example.com</code></pre>
+
+<h3>初回確認を楽に・安全にする方法</h3>
+<ul>
+  <li><b>SSHFP DNS レコード</b> — DNS にフィンガープリントを載せ、<code>VerifyHostKeyDNS yes</code> で照合（DNSSEC 必須）。</li>
+  <li><b>ホスト証明書</b> — CA が署名したホスト鍵を信頼する。台数が多い環境向け（<a href="../guide/certificates.html">SSH 証明書</a>）。</li>
+  <li><b>UpdateHostKeys</b> — 接続済みのサーバーが追加・更新したホスト鍵を自動で学習する（8.5 から多くの場合既定で有効）。鍵の入れ替えを円滑にする。</li>
+</ul>
+
+<h2>Terrapin 攻撃と strict KEX</h2>
+<p>2023年に公表された Terrapin 攻撃 (CVE-2023-48795) は、暗号化開始直後のパケット番号のずれを悪用し、一部のメッセージを気付かれずに削除できるというものでした。影響を受けるのは chacha20-poly1305 と、ETM 型 MAC を使う CBC 暗号です。OpenSSH 9.6 で「strict KEX」という対策が入り、<b>双方が 9.6 以降（または対策済みの実装）なら防げます</b>。</p>
+
+<div class="pager"><a href="crypto-basics.html">← 暗号の基礎</a><a href="auth.html">ユーザー認証 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

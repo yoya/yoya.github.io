@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サーバー設定</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="./">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">設定</a> › サーバー</div>
+<h1>サーバー設定 (sshd_config)</h1>
+<p class="lead">配布元のファイルを直接書き換えるより、<code>/etc/ssh/sshd_config.d/</code> に自分用のファイルを置く方が、パッケージ更新時に衝突しません（本体の先頭で Include されているか確認してください）。</p>
+
+<div class="warn">変更前に、今の接続を残したまま作業し、<code>sudo sshd -t</code> で文法を確認、reload 後に<b>別の端末から新規接続できることを確かめてから</b>元の接続を閉じます。</div>
+
+<h2>インターネットに公開するサーバーの設定例</h2>
+<pre><code><span class="c"># /etc/ssh/sshd_config.d/10-hardening.conf</span>
+
+<span class="c"># 認証: 公開鍵のみ</span>
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+
+<span class="c"># ログインできるユーザーを限定</span>
+AllowGroups ssh-users
+
+<span class="c"># 認証の試行を制限</span>
+MaxAuthTries 3
+LoginGraceTime 30
+
+<span class="c"># 使わない機能を止める</span>
+X11Forwarding no
+AllowAgentForwarding no
+
+<span class="c"># ログに鍵のフィンガープリントを残す</span>
+LogLevel VERBOSE</code></pre>
+<p>ポート転送を使うユーザーがいなければ <code>DisableForwarding yes</code> で全部止められます。暗号の絞り込みは<a href="../crypto/strength.html">強度と推奨</a>を参照してください。</p>
+
+<h2>主な項目</h2>
+<table>
+<tr><th>項目</th><th>既定</th><th>説明</th></tr>
+<tr><td><code>Port</code> / <code>ListenAddress</code></td><td>22 / 全アドレス</td><td>待ち受け。ポート変更はログのノイズは減るが防御にはならない</td></tr>
+<tr><td><code>PermitRootLogin</code></td><td><code>prohibit-password</code></td><td>root の直接ログイン。<code>no</code> 推奨</td></tr>
+<tr><td><code>PasswordAuthentication</code></td><td>yes</td><td>パスワード認証</td></tr>
+<tr><td><code>KbdInteractiveAuthentication</code></td><td>yes</td><td>PAM 経由のパスワードや OTP（PasswordAuthentication を no にしても、これ経由でパスワードが使えることがある）</td></tr>
+<tr><td><code>AuthenticationMethods</code></td><td>any</td><td>必須の認証方式の組み合わせ</td></tr>
+<tr><td><code>AllowUsers</code> / <code>AllowGroups</code></td><td>—</td><td>ログインを許すユーザー・グループ</td></tr>
+<tr><td><code>AuthorizedKeysFile</code></td><td><code>.ssh/authorized_keys .ssh/authorized_keys2</code></td><td>公開鍵の置き場所</td></tr>
+<tr><td><code>MaxAuthTries</code></td><td>6</td><td>1接続あたりの認証試行回数</td></tr>
+<tr><td><code>MaxStartups</code></td><td>10:30:100</td><td>認証前の同時接続数の制限</td></tr>
+<tr><td><code>PerSourcePenalties</code></td><td>有効 (9.8〜)</td><td>認証失敗などを繰り返す接続元を一定時間拒否</td></tr>
+<tr><td><code>ClientAliveInterval</code></td><td>0</td><td>無応答クライアントの検出</td></tr>
+<tr><td><code>TrustedUserCAKeys</code></td><td>—</td><td>ユーザー証明書を発行する CA（<a href="../guide/certificates.html">証明書</a>）</td></tr>
+<tr><td><code>HostCertificate</code></td><td>—</td><td>ホスト証明書</td></tr>
+<tr><td><code>Subsystem sftp</code></td><td>配布元による</td><td><code>internal-sftp</code> か <code>sftp-server</code> のパス</td></tr>
+</table>
+
+<h2>Match で条件ごとに変える</h2>
+<pre><code><span class="c"># 社内ネットワークからだけパスワード可</span>
+Match Address 10.0.0.0/8
+    PasswordAuthentication yes
+
+<span class="c"># 特定ユーザーは SFTP のみ</span>
+Match User upload
+    ForceCommand internal-sftp
+    ChrootDirectory /srv/upload
+    DisableForwarding yes</code></pre>
+<p><code>Match</code> ブロックはファイルの最後に書きます（次の <code>Match</code> かファイル末尾まで続くため）。条件を当てはめた結果は <code>sshd -T -C user=upload,addr=192.0.2.1,host=x</code> で確認できます。</p>
+
+<h2>PerSourcePenalties</h2>
+<p>9.8 から既定で有効な、sshd 自身による fail2ban のような仕組みです。認証失敗・認証せずに切断・クラッシュを引き起こすなどの行為に点数を付け、接続元アドレス（<code>PerSourceNetBlockSize</code> の既定は IPv4 /32、IPv6 /128 単位。IPv6 では /64 などに広げることも検討）を一定時間拒否します。</p>
+<pre><code>sudo sshd -T | grep persourcepenalties    <span class="c"># 現在の値</span>
+PerSourcePenaltyExemptList 192.0.2.0/24   <span class="c"># 監視システムなどを除外</span></code></pre>
+<p>NAT の内側から大勢が接続する環境では、1人の失敗が全員に影響することがあるので注意してください。</p>
+
+<div class="pager"><a href="client.html">← クライアント設定</a><a href="../guide/">実践ガイド →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

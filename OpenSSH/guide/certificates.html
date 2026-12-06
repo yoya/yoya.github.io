@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSH 証明書</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="./">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">実践</a> › SSH 証明書</div>
+<h1>SSH 証明書</h1>
+<p class="lead">サーバー100台・ユーザー100人になると、全サーバーの authorized_keys と全員の known_hosts を管理するのは大変です。証明書を使うと「CA が署名した鍵なら信頼する」という1行の設定で済みます。</p>
+
+<div class="note">SSH 証明書は OpenSSH 独自の簡素な形式で、HTTPS などで使う X.509 証明書とは別物です。</div>
+
+<h2>ユーザー証明書</h2>
+<h3>1. CA 鍵を作る（厳重に保管）</h3>
+<pre><code>ssh-keygen -t ed25519 -f user_ca -C "user CA"</code></pre>
+<h3>2. サーバーに CA を信頼させる</h3>
+<pre><code><span class="c"># sshd_config</span>
+TrustedUserCAKeys /etc/ssh/user_ca.pub</code></pre>
+<h3>3. ユーザーの公開鍵に署名する</h3>
+<pre><code>ssh-keygen -s user_ca -I "alice@example.com" -n alice,deploy -V +8h id_ed25519.pub
+<span class="c"># → id_ed25519-cert.pub ができる。ユーザーは秘密鍵の隣に置くだけで使われる</span></code></pre>
+<table>
+<tr><th>オプション</th><th>意味</th></tr>
+<tr><td><code>-I</code></td><td>鍵 ID。sshd のログに記録される</td></tr>
+<tr><td><code>-n</code></td><td>プリンシパル（ログインを許すユーザー名）</td></tr>
+<tr><td><code>-V</code></td><td>有効期間。短くするほど失効管理が楽</td></tr>
+<tr><td><code>-O source-address=...</code></td><td>接続元の制限</td></tr>
+<tr><td><code>-O force-command=...</code></td><td>実行コマンドの固定</td></tr>
+<tr><td><code>-O no-port-forwarding</code> など</td><td>機能の制限</td></tr>
+</table>
+<p>有効期間を数時間にして、毎日シングルサインオンと連動して発行し直す運用にすると、鍵の失効をほとんど気にしなくてよくなります。</p>
+
+<h2>ホスト証明書</h2>
+<pre><code><span class="c"># ホスト鍵に署名</span>
+ssh-keygen -s host_ca -I web01 -h -n web01.example.com,web01 -V +52w \
+    /etc/ssh/ssh_host_ed25519_key.pub
+
+<span class="c"># sshd_config</span>
+HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub
+
+<span class="c"># クライアントの known_hosts（1行で全サーバーを信頼）</span>
+@cert-authority *.example.com ssh-ed25519 AAAAC3Nza... host CA</code></pre>
+<p>初回接続時の「フィンガープリントを確認しますか？」が出なくなり、サーバーを作り直しても警告が出なくなります。</p>
+
+<h2>失効</h2>
+<pre><code>ssh-keygen -k -f revoked.krl -s user_ca.pub stolen_key.pub   <span class="c"># KRL を作る</span>
+<span class="c"># sshd_config</span>
+RevokedKeys /etc/ssh/revoked.krl</code></pre>
+<p>known_hosts では <code>@revoked</code> 行で失効したホスト鍵を指定できます。</p>
+
+<h2>注意点</h2>
+<ul>
+  <li><b>CA の秘密鍵が漏れると全サーバーに入られる</b>。オフライン保管、HSM、FIDO キー、または専用の発行サービスで守る。</li>
+  <li>プリンシパルを空にした証明書の扱いは版によって変わったことがある（10.3 で「空のプリンシパルはどれにも一致しない」に変更）。曖昧さを避けるため、必ず <code>-n</code> で明示する。</li>
+  <li><code>AuthorizedPrincipalsFile</code> を使うと、ユーザー名と異なるプリンシパル（例: <code>role-admin</code>）でアクセスを管理できる。</li>
+</ul>
+
+<div class="pager"><a href="forwarding.html">← ポート転送と踏み台</a><a href="fido.html">FIDO セキュリティキー →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

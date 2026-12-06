@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssh-agent と ssh-add</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">ツール</a> › ssh-agent</div>
+<h1>ssh-agent / ssh-add — 鍵の保持</h1>
+<p class="lead">ssh-agent は復号済みの秘密鍵をメモリに持ち、ssh からの依頼で署名だけを行う常駐プログラムです。パスフレーズの入力が1回で済み、秘密鍵そのものは ssh にも渡しません。</p>
+
+<h2>使い方</h2>
+<pre><code>eval "$(ssh-agent -s)"           <span class="c"># 起動（多くのデスクトップ環境では自動起動済み）</span>
+ssh-add                          <span class="c"># 既定の鍵を追加</span>
+ssh-add ~/.ssh/id_work           <span class="c"># 指定の鍵を追加</span>
+ssh-add -t 1h ~/.ssh/id_work     <span class="c"># 1時間で自動削除</span>
+ssh-add -c ~/.ssh/id_work        <span class="c"># 使うたびに確認ダイアログ</span>
+ssh-add -l                       <span class="c"># 登録済みの鍵の一覧</span>
+ssh-add -d ~/.ssh/id_work        <span class="c"># 1つ削除</span>
+ssh-add -D                       <span class="c"># 全部削除</span>
+ssh-add -x                       <span class="c"># ロック（解除は -X）</span></code></pre>
+<p>ssh は環境変数 <code>SSH_AUTH_SOCK</code> の Unix ソケットを通じてエージェントと話します。</p>
+
+<h3>自動で追加する</h3>
+<pre><code><span class="c"># ~/.ssh/config</span>
+Host *
+    AddKeysToAgent yes      <span class="c"># 初回使用時にエージェントへ追加</span>
+    <span class="c"># macOS ならキーチェーンにパスフレーズを保存</span>
+    UseKeychain yes         <span class="c"># Apple 版のみの項目</span></code></pre>
+
+<h2 id="forward">エージェント転送 (-A) の危険</h2>
+<p><code>ssh -A</code> でログインすると、そのサーバー上からも手元のエージェントを使えます。踏み台から先のサーバーへ鍵をコピーせずに入れて便利ですが、<b>そのサーバーの root（や侵入者）は、接続している間あなたの鍵で自由に署名できます</b>。鍵が盗まれるわけではありませんが、なりすましには十分です。</p>
+<p>代わりの方法:</p>
+<ul>
+  <li><b>ProxyJump (<code>-J</code>) を使う</b> — 踏み台を経由するだけなら転送は不要。認証は手元から直接行われる。→ <a href="../guide/forwarding.html#jump">踏み台</a></li>
+  <li>どうしても必要なら <code>ssh-add -c</code> で使用時確認を付ける。</li>
+  <li>行き先を制限する: <code>ssh-add -h</code> による宛先制約（8.9 以降）。どの踏み台からどのホストへの認証に使ってよいかを指定できる。</li>
+</ul>
+<pre><code><span class="c"># この鍵は bastion へ、そして bastion から app01 への認証にだけ使える</span>
+ssh-add -h bastion -h "bastion&gt;app01" ~/.ssh/id_ed25519</code></pre>
+
+<h2>PKCS#11 / FIDO</h2>
+<p>スマートカードや HSM の鍵は <code>ssh-add -s /path/to/pkcs11.so</code> でエージェントに登録できます。FIDO の resident 鍵は <code>ssh-add -K</code> でキーから直接読み込めます。</p>
+
+<div class="pager"><a href="ssh-keygen.html">← ssh-keygen</a><a href="scp-sftp.html">scp / sftp →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

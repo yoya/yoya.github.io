@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>その他のツール</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">ツール</a> › その他</div>
+<h1>その他のツール</h1>
+
+<h2>ssh-copy-id</h2>
+<p>手元の公開鍵をサーバーの <code>~/.ssh/authorized_keys</code> に追記します。パーミッションも整えてくれます。本体ではなく contrib に含まれるスクリプトですが、多くの OS で一緒に入っています。</p>
+<pre><code>ssh-copy-id user@host
+ssh-copy-id -i ~/.ssh/id_work.pub user@host
+ssh-copy-id -n user@host    <span class="c"># 何をするか表示するだけ</span></code></pre>
+<p>無い環境では次と同等です。</p>
+<pre><code>cat ~/.ssh/id_ed25519.pub | ssh user@host \
+  'umask 077; mkdir -p ~/.ssh; cat &gt;&gt; ~/.ssh/authorized_keys'</code></pre>
+
+<h2>ssh-keyscan</h2>
+<p>サーバーのホスト鍵を集めます。<b>取得経路は保護されていない</b>ので、取得した鍵は別の方法でフィンガープリントを確認してから信頼してください。</p>
+<pre><code>ssh-keyscan -t ed25519 host.example.com
+ssh-keyscan host.example.com | ssh-keygen -lf -   <span class="c"># フィンガープリントで確認</span>
+ssh-keyscan -D host.example.com                   <span class="c"># SSHFP DNS レコード形式で出力</span></code></pre>
+
+<h2>補助プログラム（直接は使わない）</h2>
+<table>
+<tr><th>プログラム</th><th>役割</th></tr>
+<tr><td><code>sftp-server</code></td><td>sshd から起動される SFTP のサーバー側。<code>internal-sftp</code> を使えば別プロセス不要</td></tr>
+<tr><td><code>sshd-session</code>, <code>sshd-auth</code></td><td>sshd の接続処理・認証前処理（<a href="sshd.html">sshd</a> 参照）</td></tr>
+<tr><td><code>ssh-keysign</code></td><td>ホストベース認証でホスト鍵による署名を行う setuid プログラム</td></tr>
+<tr><td><code>ssh-pkcs11-helper</code></td><td>PKCS#11 (スマートカード等) を扱う</td></tr>
+<tr><td><code>ssh-sk-helper</code></td><td>FIDO セキュリティキーとの通信</td></tr>
+</table>
+
+<h2>OpenSSH 以外で一緒に使われるもの</h2>
+<table>
+<tr><th>ツール</th><th>用途</th></tr>
+<tr><td>rsync</td><td>差分転送。SSH を転送路に使う</td></tr>
+<tr><td>sshfs</td><td>SFTP でリモートをマウント</td></tr>
+<tr><td>mosh</td><td>モバイル回線向けの切れにくい端末。最初の接続に SSH を使う</td></tr>
+<tr><td>autossh</td><td>切れたトンネルを自動で張り直す</td></tr>
+<tr><td>git</td><td><code>git@github.com:user/repo.git</code> 形式の URL は SSH で通信している</td></tr>
+</table>
+
+<div class="pager"><a href="sshd.html">← sshd</a><a href="../crypto/">対応暗号 →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>

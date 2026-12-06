@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssh コマンド</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="./">ツール</a><a href="../crypto/">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">ツール</a> › ssh</div>
+<h1>ssh — クライアント</h1>
+
+<h2>基本</h2>
+<pre><code>ssh user@host                  <span class="c"># ログイン</span>
+ssh -p 2222 user@host          <span class="c"># ポート指定</span>
+ssh -i ~/.ssh/work_key host    <span class="c"># 鍵を指定</span>
+ssh host uptime                <span class="c"># コマンドだけ実行して戻る</span>
+ssh -t host top                <span class="c"># 端末が必要なコマンド</span>
+ssh host 'cat /var/log/syslog' | grep error   <span class="c"># 結果を手元で加工</span>
+tar czf - dir | ssh host 'tar xzf - -C /dst'  <span class="c"># パイプで転送</span></code></pre>
+<p>リモートコマンドは<b>リモート側のシェルで解釈</b>されます。<code>*</code> や <code>$VAR</code> を手元とリモートのどちらで展開させたいかに応じて、クォートを使い分けてください。</p>
+
+<h2>よく使うオプション</h2>
+<table>
+<tr><th>オプション</th><th>意味</th></tr>
+<tr><td><code>-v</code> / <code>-vv</code> / <code>-vvv</code></td><td>詳細ログ。接続トラブルの調査に必須</td></tr>
+<tr><td><code>-J jump</code></td><td>踏み台サーバー経由で接続 (ProxyJump)</td></tr>
+<tr><td><code>-L</code> / <code>-R</code> / <code>-D</code></td><td>ローカル / リモート / 動的 (SOCKS) ポート転送 → <a href="../guide/forwarding.html">ポート転送</a></td></tr>
+<tr><td><code>-N</code></td><td>コマンドを実行しない（転送だけしたいとき）</td></tr>
+<tr><td><code>-f</code></td><td>認証後にバックグラウンドへ</td></tr>
+<tr><td><code>-A</code></td><td>エージェント転送（危険性あり → <a href="ssh-agent.html#forward">ssh-agent</a>）</td></tr>
+<tr><td><code>-X</code> / <code>-Y</code></td><td>X11 転送（-Y は信頼モードで制限なし）</td></tr>
+<tr><td><code>-C</code></td><td>圧縮（遅い回線で有効なことがある）</td></tr>
+<tr><td><code>-o Key=Value</code></td><td>設定項目を直接指定</td></tr>
+<tr><td><code>-F file</code></td><td>設定ファイルを指定（<code>-F none</code> で読まない）</td></tr>
+<tr><td><code>-G</code></td><td>接続せず、最終的に適用される設定を表示</td></tr>
+<tr><td><code>-Q kind</code></td><td>対応アルゴリズムの一覧（<code>-Q cipher</code>, <code>-Q kex</code> など）</td></tr>
+<tr><td><code>-O cmd</code></td><td>多重化マスターの操作 (<code>check</code>, <code>exit</code>, <code>forward</code>)</td></tr>
+</table>
+
+<h2>設定の確認: ssh -G</h2>
+<p>設定ファイルが複雑になってきたら、<code>ssh -G host</code> で実際に何が適用されるかを確認できます。</p>
+<pre><code>ssh -G myserver | grep -E '^(hostname|user|port|identityfile|proxyjump) '</code></pre>
+
+<h2>エスケープシーケンス</h2>
+<p>対話セッション中、<b>改行直後</b>に <code>~</code> で始まるキーを打つと ssh 自体を操作できます。</p>
+<table>
+<tr><th>キー</th><th>動作</th></tr>
+<tr><td><code>~.</code></td><td>接続を強制切断（固まったセッションから抜ける）</td></tr>
+<tr><td><code>~C</code></td><td>コマンドラインを開き、ポート転送を追加・削除（<code>-L 8080:localhost:80</code> など）</td></tr>
+<tr><td><code>~#</code></td><td>転送中の接続一覧</td></tr>
+<tr><td><code>~^Z</code></td><td>ssh をサスペンド</td></tr>
+<tr><td><code>~~</code></td><td><code>~</code> そのものを送る（多段 ssh の内側に送るとき）</td></tr>
+<tr><td><code>~?</code></td><td>一覧を表示</td></tr>
+</table>
+
+<h2>切断対策</h2>
+<p>NAT やファイアウォールは無通信の接続を切ることがあります。</p>
+<pre><code>Host *
+    ServerAliveInterval 60    <span class="c"># 60秒ごとに生存確認</span>
+    ServerAliveCountMax 3     <span class="c"># 3回応答がなければ切断</span></code></pre>
+<p>回線切り替えに強いセッションが欲しい場合は、mosh や tmux / screen と組み合わせるのが一般的です。</p>
+
+<div class="pager"><a href="./">← ツール群</a><a href="ssh-keygen.html">ssh-keygen →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>
