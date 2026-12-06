@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暗号方式の由来と評判</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site">
+  <a class="home" href="../">OpenSSH 解説</a>
+  <nav><a href="../about.html">とは</a><a href="../mechanism/">仕組み</a><a href="../tools/">ツール</a><a href="./">暗号</a><a href="../config/">設定</a><a href="../guide/">実践</a></nav>
+</header>
+<main>
+<div class="crumb"><a href="../">トップ</a> › <a href="./">暗号</a> › 由来と評判</div>
+<h1>暗号方式の由来と評判</h1>
+<p class="lead">暗号の選択には、数学的な強度だけでなく「誰がどう作ったか」「過去に何が起きたか」も影響しています。OpenSSH の既定値の背景にある話をまとめます。</p>
+
+<div class="note">このページには、事実として確定していることと、専門家の間の疑念・評判が混ざっています。疑念にとどまるものは、そう明記しています。</div>
+
+<h2>なぜ「誰が作ったか」が問題になるのか: Dual_EC_DRBG 事件</h2>
+<p>NSA への不信感の出発点となった事件です。</p>
+<ul>
+  <li>2006年、NIST が乱数生成器の標準 SP 800-90 を発行。その中の Dual_EC_DRBG は NSA が推したもので、遅く、出力に偏りがあると当初から評判が悪かった。</li>
+  <li>2007年、Microsoft の Dan Shumow と Niels Ferguson が、<b>定数の2点の関係を知っている者は出力から内部状態を推測できる</b>（バックドアを仕込める構造である）ことを指摘。定数をどう選んだかの説明はなかった。</li>
+  <li>2013年、Snowden 文書の報道で、NSA が標準に弱点を仕込む計画 (BULLRUN) を持っていたことが明らかになり、Dual_EC_DRBG がその対象だったとみられるようになった。RSA 社が NSA から金銭を受け取り自社製品の既定にしていたとの報道もあった。</li>
+  <li>2014年、NIST は Dual_EC_DRBG を標準から削除した。</li>
+</ul>
+<p>この事件以降、「説明のつかない定数」を含む暗号は、弱点が見つかっていなくても警戒されるようになりました。</p>
+
+<h2>楕円曲線</h2>
+
+<h3>NIST 曲線 (P-256 / P-384 / P-521) と seed の話</h3>
+<p>SSH では <code>ecdh-sha2-nistp*</code> と <code>ecdsa-sha2-nistp*</code> で使われます。</p>
+<ul>
+  <li>1999年頃に NIST の標準 (FIPS 186-2) に入った曲線で、曲線の係数は<b>「seed」と呼ばれる値を SHA-1 に通して作られた</b>。これは「作為的に選んでいない」ことを示すための手順で、検証可能な乱数 (verifiably random) と呼ばれる。</li>
+  <li>ところが、<b>その seed 自体がどこから来たのか説明がない</b>。曲線は NSA の研究者 Jerry Solinas が生成したとされるが、seed をどう決めたかは公開されていない。</li>
+  <li>そのため「NSA が、何らかの弱い性質を持つ曲線が出るまで seed を試し続けたのではないか」という疑念が持たれた。ただしこれは<b>疑念であり、そうした弱い曲線のクラスは公には知られていない</b>。SHA-1 を通しているので、狙った曲線を引き当てるのは、弱い曲線がよほど多くない限り困難とされる。</li>
+  <li>現在まで P-256 などに対する実用的な攻撃は見つかっておらず、TLS や政府系システムで世界中で使われている。</li>
+</ul>
+<p>暗号学者 Daniel J. Bernstein と Tanja Lange は、曲線の安全性基準をまとめた「SafeCurves」で、NIST 曲線はパラメータの選び方の説明が不十分だとして基準を満たさないと評価しています。</p>
+
+<h3>CNSA と P-384</h3>
+<p>CNSA (Commercial National Security Algorithm Suite) は、NSA が機密情報を扱うシステム向けに定めた推奨アルゴリズムのセットです。前身の Suite B を 2015〜2016年に置き換えたもので、CNSA 1.0 では <b>P-384、AES-256、SHA-384、RSA 3072 bit 以上</b>を指定していました。NSA 自身は NIST 曲線を最高機密にも使ってよいとしているわけです。</p>
+<p>2015年に NSA が「楕円曲線から耐量子暗号への移行を計画している」と突然発表したことは、まだ量子計算機の見通しが立たない時期だったため、「NSA は楕円曲線の弱点を知っているのでは」などの憶測を呼びました（Koblitz と Menezes が論文でこの謎を論じています）。2022年の CNSA 2.0 では ML-KEM-1024 と ML-DSA-87 への移行が定められています。</p>
+
+<h3>Curve25519 / Ed25519</h3>
+<ul>
+  <li>2005年に Bernstein が発表した曲線。係数は「条件を満たす最小の値」のように<b>選び方を誰でも追える</b>形で決められており、隠れた選択の余地がない（rigid と呼ばれる性質）。</li>
+  <li>さらに、計算の途中で秘密情報によって処理時間が変わりにくく、実装上の落とし穴が少ないよう設計されている。</li>
+  <li>2011年に署名方式 Ed25519 が発表。OpenSSH は 6.5 (2014年) で採用し、のちに鍵交換・署名とも既定にした。IETF では RFC 7748 (X25519) と RFC 8032 (Ed25519) として標準化された。</li>
+  <li>Dual_EC_DRBG の暴露直後に、NIST 曲線への不信から各ソフトウェアで採用が進んだ経緯がある。</li>
+  <li>2023年には NIST 自身も Ed25519 を署名標準 FIPS 186-5 に加えた。</li>
+</ul>
+
+<h2>署名</h2>
+
+<h3>ECDSA の乱数事故</h3>
+<p>ECDSA は署名のたびに秘密の乱数 (nonce) を使い、<b>同じ乱数を2回使ったり、乱数に偏りがあったりすると秘密鍵が計算できてしまいます</b>。</p>
+<ul>
+  <li>2010年、PlayStation 3 が毎回同じ値を使っていたため、ソニーの署名鍵が復元された。</li>
+  <li>2013年、Android の乱数生成の不具合により、ビットコインのウォレットの秘密鍵が盗まれた。</li>
+</ul>
+<p>Ed25519 は乱数をメッセージと秘密鍵から決定的に作るため、この種の事故が起きません。OpenSSH が Ed25519 を優先する理由の一つです。</p>
+
+<h3>RSA と ssh-rsa の廃止</h3>
+<ul>
+  <li>1977年発表の最古参。数学的には今も破られていない（鍵長が十分なら）。</li>
+  <li>SSH の元々の RSA 署名方式 <code>ssh-rsa</code> はハッシュに SHA-1 を使う。SHA-1 は 2017年に実際の衝突（同じハッシュ値を持つ2つのファイル）が作られ (SHAttered)、2020年には攻撃者が中身をある程度選べる衝突が安価に作れることが示された (SHA-1 is a Shambles)。後者の発表を受けて OpenSSH は廃止を予告し、8.8 で既定で無効にした。</li>
+</ul>
+
+<h3>DSA の退場</h3>
+<p>SSH の DSA (<code>ssh-dss</code>) は、仕様上 1024 bit 鍵と SHA-1 に固定されていたため、強度を上げる道がありませんでした。7.0 で既定無効、10.0 で削除されています。ECDSA と同じく乱数事故の弱点も抱えていました。</p>
+
+<h2>鍵交換</h2>
+
+<h3>Diffie-Hellman と Logjam</h3>
+<p>1976年の Diffie と Hellman の論文は公開鍵暗号の始まりです。2015年の Logjam の研究では、多くのサーバーが同じ 1024 bit の素数を共有しているため、<b>国家規模の計算資源があれば素数ごとの事前計算で大量の通信を解読できる</b>可能性が示され、NSA が VPN 通信を解読できていた理由の説明として議論されました。OpenSSH が <code>diffie-hellman-group1-sha1</code> (1024 bit) を既定から外し、moduli ファイルで大きい群を使う理由です。</p>
+
+<h3>耐量子暗号の選考と事件</h3>
+<p>NIST は 2016年から耐量子暗号の公募・選考を行いました。</p>
+<ul>
+  <li><b>SIKE の破綻</b>: 最終段階まで残っていた SIKE は、2022年に Castryck と Decru により、普通の PC で約1時間で解かれた。署名の候補 Rainbow もノート PC で週末程度で破られた。新しい暗号が突然崩れうることを示した例で、ハイブリッド方式を使う理由になっている。</li>
+  <li><b>ML-KEM (Kyber)</b>: 格子暗号ベース。2024年8月に FIPS 203 として標準化。Bernstein は NIST の Kyber の安全性評価や選考過程を批判し、情報公開を求めて NIST を提訴している。</li>
+  <li><b>NTRU Prime</b>: Bernstein らの方式で、NIST では最終的に選ばれなかった。OpenSSH は NIST の結論を待たずにこれを使った sntrup761x25519 を 9.0 (2022年) で既定にし、ML-KEM の標準化後、10.0 (2025年) で mlkem768x25519 に既定を移した。</li>
+</ul>
+<p>OpenSSH が ML-KEM を<b>単独ではなく X25519 と組み合わせて</b>使っているのは、ML-KEM がまだ実績の少ない新しい方式だからです。片方が破られても、もう片方が守ります。</p>
+
+<h2>共通鍵暗号と MAC</h2>
+
+<h3>AES: 公開コンペの成功例</h3>
+<p>AES はベルギーの Daemen と Rijmen が設計した Rijndael を、NIST が 1997〜2000年の公開コンペで選んだものです。候補の設計も評価の議論も公開され、世界中の研究者が攻撃を試みたうえで選ばれました。この透明性のため、NIST 曲線とは対照的に、出自への疑念はほとんど聞かれません。</p>
+
+<h3>ChaCha20-Poly1305 と OpenSSH</h3>
+<ul>
+  <li>どちらも Bernstein の設計（ChaCha20 は 2008年、Poly1305 は 2005年）。表引きを使わないので処理時間が秘密に依存せず、AES 命令のない CPU でも速い。</li>
+  <li>OpenSSH は 2013年末にこの組み合わせを独自拡張として実装し（<code>chacha20-poly1305@openssh.com</code>、6.5 で公開）、標準化を待たずに採用した。同じ頃 Google も AES 命令のないスマートフォン向けに TLS で採用しており、のちに RFC 7539 / 8439 として標準化された。</li>
+  <li>OpenSSH 版は RFC 版と少し違い、パケット長を別の鍵で暗号化する。SSH はパケット長も暗号化するためである。</li>
+</ul>
+
+<h3>引退したもの</h3>
+<table>
+<tr><th>方式</th><th>理由</th></tr>
+<tr><td>arcfour (RC4)</td><td>出力に統計的な偏りがあり、TLS では 2015年に使用禁止 (RFC 7465)。OpenSSH からも削除</td></tr>
+<tr><td>3des-cbc</td><td>ブロックが 64 bit と短く、大量に通信すると衝突から情報が漏れる (Sweet32, 2016年)</td></tr>
+<tr><td>CBC モード全般</td><td>SSH の Encrypt-and-MAC 方式と組み合わせると平文の一部を推測できる攻撃 (2009年) が見つかり、CTR / GCM / ChaCha20 に置き換え</td></tr>
+<tr><td>hmac-md5</td><td>HMAC としては直接破られていないが、MD5 自体が衝突だらけで、使う理由がない</td></tr>
+</table>
+
+<h2>まとめ: OpenSSH の選び方の傾向</h2>
+<ul>
+  <li>パラメータの選び方が説明できる方式を好む（X25519 / Ed25519）。</li>
+  <li>実装ミスが起きにくい方式を好む（Ed25519 の決定的署名、ChaCha20 の定数時間性）。</li>
+  <li>新しい方式は既存の方式と組み合わせて入れる（耐量子ハイブリッド）。</li>
+  <li>標準化を待たずに先行して採用することがある（chacha20-poly1305、sntrup761）。</li>
+  <li>一方で、NIST 曲線や AES のように実用上問題の見つかっていない標準は、互換性や FIPS 要件のために残している。</li>
+</ul>
+
+<div class="pager"><a href="strength.html">← 強度と推奨</a><a href="../config/">設定ファイル →</a></div>
+</main>
+<footer>yoya.github.io / OpenSSH</footer>
+</body>
+</html>
